@@ -24,6 +24,8 @@
   .fix { width: 100%; box-sizing: border-box; font: inherit; }
   .star { position: absolute; top: 14px; right: 14px; font-size: 20px; line-height: 1; cursor: pointer; background: #fffc; border: 0; border-radius: 12px; padding: 2px 6px; color: #aaa; }
   .star.on { color: #e9a23b; }
+  .alt { font-size: 13px; color: var(--mute); font-style: italic; }
+  .use { font: inherit; font-size: 12px; cursor: pointer; padding: 3px; flex: 1; }
   .checked { font-size: 11px; color: var(--ok); }
   nav { display: flex; gap: 10px; justify-content: center; align-items: center; padding: 8px 16px 28px; }
   nav button { font: inherit; padding: 5px 12px; }
@@ -44,6 +46,8 @@
   #solo .names { font-size: 14px; } #solo .desc { font-size: 20px; text-align: center; max-width: 560px; }
   #solo .big { display: flex; gap: 12px; width: min(560px, 100%); }
   #solo .big button { flex: 1; font: inherit; font-size: 20px; padding: 14px; cursor: pointer; border: 0; border-radius: 10px; color: #fff; }
+  #solo .big .alt { background: #4a8fe7; font-size: 15px; padding: 9px; }
+  #solo .altline { font-size: 16px; max-width: 560px; text-align: center; color: var(--mute); font-style: italic; }
   #solo .big .no { background: var(--bad); } #solo .big .yes { background: var(--ok); }
   #solo .nav { color: var(--mute); font-size: 12px; display: flex; gap: 10px; align-items: center; }
   #solo input { width: min(560px, 100%); box-sizing: border-box; font: inherit; padding: 6px; }
@@ -74,10 +78,12 @@
   <div class="names" id="snm"></div>
   <div class="desc" id="sd"></div>
   <div class="tags" id="st"></div>
+  <div id="salts"></div>
   <div class="why" id="sw"></div>
   <input id="sfix" placeholder="what it really shows (optional, then press wrong)">
   <div class="big"><button class="no" id="sno">✗ wrong</button><button class="yes" id="syes">✓ right</button></div>
-  <div class="nav"><button id="sback">&larr; back</button><button id="sskip">skip</button><span>keys: Y right, N wrong, S skip, B back</span></div>
+  <div class="big" id="sbtns"></div>
+  <div class="nav"><button id="sback">&larr; back</button><button id="sskip">skip</button><span>keys: Y right, N wrong, 1-9 use another description, S skip, B back</span></div>
 </div>
 <nav>
   <button id="prev">&larr; prev</button>
@@ -88,7 +94,7 @@
 <script src="data.js"></script>
 <script>
 const URL_BASE = "https://www.gstatic.com/android/keyboard/emojikitchen";
-// row: [key, a, b, date, names, description, tags, explicit url, groups, flags, risk score, 1 if already reviewed]
+// row: [key, a, b, date, names, description, tags, explicit url, groups, flags, risk score, 1 if already reviewed, [[label, other description]]]
 const cp = c => "u" + c.split("-").join("-u");
 const imgUrl = r => r[7] || `${URL_BASE}/${r[3]}/${cp(r[1])}/${cp(r[1])}_${cp(r[2])}.png`;
 const names = n => n.replaceAll("_", " ").replaceAll("-", " + ");
@@ -177,7 +183,12 @@ function card(r) {
   const d = document.createElement("div"); d.className = "desc"; d.textContent = r[5];
   const t = document.createElement("div"); t.className = "tags"; t.textContent = r[6].join(" · ");
   const why = document.createElement("div"); why.className = "why"; why.append(...chips(r));
+  const altBox = document.createElement("div");
+  for (const [label, text] of r[12]) { const l = document.createElement("div"); l.className = "alt"; l.textContent = label + ": " + text; altBox.append(l); }
   const act = document.createElement("div"); act.className = "actions";
+  const useRow = document.createElement("div"); useRow.className = "actions";
+  r[12].forEach(([label, text]) => { const b = document.createElement("button"); b.className = "use"; b.textContent = "use " + label; b.title = text;
+    b.onclick = () => { save(r[0], "bad", text); apply(false); }; useRow.append(b); });
   const yes = document.createElement("button"); yes.className = "yes"; yes.textContent = "✓ right";
   const no = document.createElement("button"); no.className = "no"; no.textContent = "✗ wrong";
   const fix = document.createElement("input"); fix.className = "fix"; fix.placeholder = "what it really shows (optional)";
@@ -188,9 +199,9 @@ function card(r) {
   no.onclick = () => { save(r[0], v?.s === "bad" ? "" : "bad", fix.value); apply(false); };
   fix.onchange = () => { save(r[0], "bad", fix.value); apply(false); };
   act.append(yes, no);
-  el.append(img, star, nm, d, t, ...(r[9].length ? [why] : []));
+  el.append(img, star, nm, d, ...(r[12].length ? [altBox] : []), t, ...(r[9].length ? [why] : []));
   if (r[11]) { const c = document.createElement("div"); c.className = "checked"; c.textContent = "✓ already reviewed"; el.append(c); }
-  el.append(act, fix);
+  el.append(act, ...(r[12].length ? [useRow] : []), fix);
   return el;
 }
 
@@ -224,18 +235,24 @@ function soloStart() {
   qi = 0; $("solo").hidden = false; soloShow();
 }
 function soloShow() {
-  if (qi >= queue.length) { $("sn").textContent = "all high-risk combos reviewed"; $("si").removeAttribute("src"); ["snm", "sd", "st"].forEach(i => $(i).textContent = ""); $("sw").replaceChildren(); $("sfix").hidden = true; return; }
+  if (qi >= queue.length) { $("sn").textContent = "all high-risk combos reviewed"; $("si").removeAttribute("src"); ["snm", "sd", "st"].forEach(i => $(i).textContent = ""); $("sw").replaceChildren(); $("salts").replaceChildren(); $("sbtns").replaceChildren(); $("sfix").hidden = true; return; }
   const r = queue[qi];
   $("sn").textContent = `${qi + 1} of ${queue.length} high-risk combos not yet reviewed`;
   $("si").src = imgUrl(r); $("si").alt = r[5];
   $("snm").textContent = names(r[4]); $("sd").textContent = r[5]; $("st").textContent = r[6].join(" · ");
   $("sw").replaceChildren(...chips(r));
+  $("salts").replaceChildren(...r[12].map(([label, text]) => { const l = document.createElement("div"); l.className = "altline"; l.textContent = label + ": " + text; return l; }));
+  $("sbtns").replaceChildren(...r[12].map(([label], i) => { const b = document.createElement("button"); b.className = "alt"; b.textContent = `use ${label} (${i + 1})`; b.onclick = () => soloUse(i); return b; }));
   $("sfix").hidden = false; $("sfix").value = verdicts[r[0]]?.d || "";
   const nx = queue[qi + 1]; if (nx) new Image().src = imgUrl(nx);
 }
 function soloAnswer(s) {
   if (qi >= queue.length) return;
   save(queue[qi][0], s, s === "bad" ? $("sfix").value : ""); qi++; soloShow(); stats(); drawTabs();
+}
+function soloUse(i) {
+  if (qi >= queue.length || !queue[qi][12][i]) return;
+  save(queue[qi][0], "bad", queue[qi][12][i][1]); qi++; soloShow(); stats(); drawTabs();
 }
 function soloClose() { $("solo").hidden = true; apply(false); }
 $("syes").onclick = () => soloAnswer("ok"); $("sno").onclick = () => soloAnswer("bad");
@@ -246,6 +263,7 @@ addEventListener("keydown", e => {
   if ($("solo").hidden || e.target.tagName === "INPUT" || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === "y") soloAnswer("ok"); else if (k === "n") soloAnswer("bad");
+  else if (k >= "1" && k <= "9") soloUse(+k - 1);
   else if (k === "s") $("sskip").click(); else if (k === "b") $("sback").click(); else if (k === "escape") soloClose();
 });
 

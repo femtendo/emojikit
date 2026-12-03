@@ -1,9 +1,12 @@
 """Build a review page from the shipped index: every combo with its picture, source emoji names and
 description, right/wrong buttons, a risk-ordered "high risk" list, and favourites.
 
-usage: python scripts/review_page.py [--index data/index.jsonl.gz] [--out review]
+usage: python scripts/review_page.py [--index data/index.jsonl.gz] [--out review] [--alt "second look=path.jsonl" ...]
 Then open review/index.html in a browser. Nothing is sent anywhere: marks are kept in the browser, and
 "export reviews" downloads them as lines for data/reviews.jsonl (see CONTRIBUTING.md).
+
+--alt LABEL=PATH (repeatable) shows another description of the same combo, from a JSON-lines file of
+{"k": key, "d": text} such as a second captioning run, with a button to adopt it as the fix.
 """
 import argparse
 import gzip
@@ -24,22 +27,37 @@ def load_index(path):
         return [json.loads(line) for line in f if line.strip()]
 
 
-def build_rows(index_rows):
+def read_alt(path):
+    out = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if line.strip():
+                rec = json.loads(line)
+                out[rec["k"]] = rec["d"]
+    return out
+
+
+def build_rows(index_rows, alts=()):
     """Compact rows [k, a, b, dt, n, description, tags, explicit url or "", groups, risk flags, risk score,
-    1 if a person already reviewed it]. Flags are computed from the index alone (see risk.py)."""
+    1 if a person already reviewed it, [[label, other description], ...]]. Flags are computed from the index alone (see risk.py)."""
     dup = risk.duplicate_counts(r["d"] for r in index_rows)
     sigs = risk.signatures((r["n"], r["d"]) for r in index_rows)
     rows = []
     for r in index_rows:
+        other = [[label, texts[r["k"]]] for label, texts in alts if r["k"] in texts and texts[r["k"]] != r["d"]]
         groups = r.get("c", [])
         fl = risk.flags(r["n"], r["d"], r["t"], groups, dup[r["d"].lower().strip(" .")], sigs)
         rows.append([r["k"], r["a"], r["b"], r["dt"], r["n"], r["d"], r["t"], r.get("u", ""), groups, fl,
-                     risk.score(fl), 1 if r.get("v") else 0])
+                     risk.score(fl), 1 if r.get("v") else 0, other])
     return rows
 
 
 def write_static(args):
-    rows = build_rows(load_index(args.index))
+    alts = []
+    for spec in getattr(args, "alt", []):
+        label, _, path = spec.partition("=")
+        alts.append((label, read_alt(path)))
+    rows = build_rows(load_index(args.index), alts)
     os.makedirs(args.out, exist_ok=True)
     with open(TEMPLATE, encoding="utf-8") as f:
         html = f.read()
@@ -54,6 +72,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--index", default=DEFAULT_INDEX)
     ap.add_argument("--out", default="review")
+    ap.add_argument("--alt", action="append", default=[], metavar="LABEL=PATH", help="another description to show and adopt")
     write_static(ap.parse_args())
 
 

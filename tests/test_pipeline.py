@@ -313,7 +313,9 @@ def test_review_rows_come_from_the_index_and_mark_reviewed_ones():
     assert rows[0][:7] == ["k0", "1f600", "1f431", "20240101", "face-cat0", "Grinning cat number 0 on a mat", ["cute"]]
     assert rows[0][7] == "" and rows[0][11] == 0
     assert rows[1][7] == "https://example.invalid/z.png" and rows[1][11] == 1
-    assert len(rows[0]) == 12
+    assert len(rows[0]) == 13 and rows[0][12] == []
+    other = review_page.build_rows(idx, [("second look", {"k0": "A cat.", "k1": idx[1]["d"]})])
+    assert other[0][12] == [["second look", "A cat."]] and other[1][12] == []  # identical text is not offered
 
 
 def test_review_static_page_is_built_from_an_index_file(tmp_path):

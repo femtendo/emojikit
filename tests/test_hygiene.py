@@ -5,7 +5,7 @@ import os
 import re
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
-SKIP_DIRS = {".git", "work", "__pycache__", ".pytest_cache"}
+SKIP_DIRS = {".git", "work", "review", "__pycache__", ".pytest_cache"}
 THIS_FILE = os.path.abspath(__file__)
 
 # Built from pieces so this file does not contain the strings it searches for.

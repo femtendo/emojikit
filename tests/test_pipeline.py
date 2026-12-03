@@ -300,34 +300,58 @@ def test_brandkit_snippets():
     assert brandkit.as_markdown([], "x") == ""
 
 
-def test_review_rows_only_for_captioned_combos_and_keep_explicit_url():
+def index_rows(n):
+    return [{"k": f"k{i}", "a": "1f600", "b": "1f431", "dt": "20240101", "n": f"face-cat{i}", "d": f"Grinning cat number {i} on a mat", "t": ["cute"]}
+            for i in range(n)]
+
+
+def test_review_rows_come_from_the_index_and_mark_reviewed_ones():
     import review_page
-    cat = entries(3)
-    cat[2]["u"] = "https://example.invalid/z.png"
-    rows = review_page.build_rows(cat, {"k0": {"d": "x", "t": ["cute"]}, "k2": {"d": "z", "t": []}})
-    assert [r[0] for r in rows] == ["k0", "k2"]
-    assert rows[0][:7] == ["k0", "1f600", "1f431", "20240101", "face-cat0", "x", ["cute"]]
-    assert rows[0][7] == "" and rows[0][8] == [] and "vague" in rows[0][9] and rows[0][10] == 1  # one-word description: flagged, low score
-    assert rows[1][7] == "https://example.invalid/z.png"
+    idx = index_rows(2)
+    idx[1]["u"], idx[1]["v"] = "https://example.invalid/z.png", 1
+    rows = review_page.build_rows(idx)
+    assert rows[0][:7] == ["k0", "1f600", "1f431", "20240101", "face-cat0", "Grinning cat number 0 on a mat", ["cute"]]
+    assert rows[0][7] == "" and rows[0][11] == 0
+    assert rows[1][7] == "https://example.invalid/z.png" and rows[1][11] == 1
+    assert len(rows[0]) == 12
 
 
-def test_review_verdicts_last_one_wins_and_blank_clears(tmp_path):
-    import review_page
-    p = tmp_path / "v.jsonl"
-    lines = [{"k": "a", "s": "ok"}, {"k": "a", "s": "bad", "d": "really a dog"}, {"k": "b", "s": "ok"}, {"k": "b", "s": ""}]
-    p.write_text("\n".join(json.dumps(x) for x in lines) + "\n{broken", encoding="utf-8")
-    assert review_page.latest_verdicts(str(p)) == {"a": {"s": "bad", "d": "really a dog"}}
-
-
-def test_review_static_page_loads_data_script(tmp_path):
+def test_review_static_page_is_built_from_an_index_file(tmp_path):
     import argparse
+    import gzip
     import review_page
-    cat, cap = tmp_path / "cat.jsonl", tmp_path / "cap.jsonl"
-    cat.write_text("\n".join(json.dumps(e) for e in entries(2)), encoding="utf-8")
-    cap.write_text(json.dumps({"k": "k1", "d": "hello", "t": ["cozy"]}), encoding="utf-8")
-    review_page.write_static(argparse.Namespace(catalog=str(cat), captions=str(cap), out=str(tmp_path / "out")))
+    path = tmp_path / "i.jsonl.gz"
+    with gzip.open(path, "wt", encoding="utf-8") as f:
+        f.writelines(json.dumps(r) + "\n" for r in index_rows(2))
+    review_page.write_static(argparse.Namespace(index=str(path), out=str(tmp_path / "out")))
     assert '<script src="data.js"></script>' in (tmp_path / "out" / "index.html").read_text(encoding="utf-8")
-    assert (tmp_path / "out" / "data.js").read_text(encoding="utf-8").startswith('window.DATA=[["k1"')
+    assert (tmp_path / "out" / "data.js").read_text(encoding="utf-8").startswith('window.DATA=[["k0"')
+
+
+def test_reviews_confirm_or_correct_rows_and_survive_validation(tmp_path):
+    rows = [{"k": "a", "d": "old"}, {"k": "b", "d": "keep"}, {"k": "c", "d": "other"}]
+    p = tmp_path / "r.jsonl"
+    p.write_text('{"k":"a","d":" New text. "}'+chr(10)*2+'{"k":"b","ok":true}'+chr(10)+'{"k":"zzz","ok":true}'+chr(10), encoding="utf-8")
+    fixed, confirmed, unknown = build_index.apply_reviews(rows, build_index.read_reviews(str(p)))
+    assert (fixed, confirmed, unknown) == (1, 1, ["zzz"])
+    assert rows[0] == {"k": "a", "d": "New text.", "v": 1} and rows[1]["v"] == 1 and "v" not in rows[2]
+    assert build_index.read_reviews(str(tmp_path / "missing.jsonl")) == {}
+
+
+@pytest.mark.parametrize("line", ['not json', '{"d":"no key"}', '{"k":"a"}', '{"k":"a","d":""}', '{"k":"a","ok":true,"d":"x"}',
+                                  '{"k":"a","d":"' + "word " * 25 + '"}'])
+def test_reviews_reject_malformed_lines(tmp_path, line):
+    p = tmp_path / "r.jsonl"
+    p.write_text(line + chr(10), encoding="utf-8")
+    with pytest.raises(ValueError):
+        build_index.read_reviews(str(p))
+
+
+def test_shipped_reviews_apply_to_the_shipped_index():
+    root = os.path.join(os.path.dirname(__file__), "..", "data")
+    reviews = build_index.read_reviews(os.path.join(root, "reviews.jsonl"))
+    keys = {r["k"] for r in search.load_index(os.path.join(root, "index.jsonl.gz")) if r.get("v")}
+    assert reviews and set(reviews) == keys
 
 
 def test_search_index_round_trip(tmp_path):
@@ -359,21 +383,3 @@ def test_risk_score_weights_and_learned_signatures():
     assert "poop" in sigs["hankey"]
     assert risk.missing_sources("hankey-mountain", risk.words("A tall cliff"), sigs)[0] == "hankey"
     assert risk.missing_sources("hankey-mountain", risk.words("Poop on a cliff"), sigs) == []
-
-
-def test_second_pass_disagreement_adds_risk_and_shows_on_row():
-    import review_page
-    import risk
-    assert risk.agreement("Red cat on a mat", "Red cat on a mat") == 1.0
-    assert "disagree" in risk.flags("cat-mat", "Red cat on a mat with blue ball.", ["cute"], second="Green dragon flying overhead")
-    assert "disagree" not in risk.flags("cat-mat", "Red cat on a mat.", ["cute"], second="A red cat sitting on a mat")
-    rows = review_page.build_rows(entries(1), {"k0": {"d": "Red cat on a mat", "t": []}}, {"k0": {"d": "Dragon"}})
-    assert rows[0][11] == "Dragon"
-
-
-def test_review_rows_carry_refined_description_and_prompt_variant_exists():
-    import common
-    import review_page
-    rows = review_page.build_rows(entries(1), {"k0": {"d": "x", "t": []}}, {"k0": {"d": "second"}}, {"k0": {"d": "refined"}})
-    assert rows[0][11:13] == ["second", "refined"]
-    assert "{hints}" in common.PROMPT_REFINED and "exact expression" in common.PROMPT_REFINED

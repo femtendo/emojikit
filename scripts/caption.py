@@ -28,7 +28,7 @@ import urllib.request
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import PROMPT, PROMPT_REFINED, build_hints, http_get, image_url, make_sheet, parse_response  # noqa: E402
+from common import PROMPT, build_hints, http_get, image_url, make_sheet, parse_response  # noqa: E402
 
 PER_SHEET = 9
 RETRIES = 2
@@ -43,7 +43,6 @@ class Config:
         self.price_out = float(env.get("EMOJIKIT_PRICE_OUT", 0)) / 1e6
         self.max_usd = float(env.get("EMOJIKIT_MAX_USD", 5))
         self.extra = json.loads(env.get("EMOJIKIT_EXTRA_BODY", "{}"))
-        self.refined = False
 
 
 def call_model(cfg, sheet_png, prompt):
@@ -97,7 +96,7 @@ def caption_group(cfg, group, gone=None):
     except Exception as exc:  # image host unreachable or a file that will not decode: skip, a rerun retries
         print(f"  image fetch failed ({type(exc).__name__}), skipping sheet", file=sys.stderr)
         return [], 0.0
-    prompt = (PROMPT_REFINED if getattr(cfg, "refined", False) else PROMPT).format(hints=build_hints(group))
+    prompt = PROMPT.format(hints=build_hints(group))
     total = 0.0
     for attempt in range(RETRIES + 1):
         try:
@@ -135,11 +134,9 @@ def main():
     ap.add_argument("--out", default="work/captions.jsonl")
     ap.add_argument("--gone", default="work/gone.jsonl", help="combos whose image does not exist (HTTP 404)")
     ap.add_argument("--workers", type=int, default=8)
-    ap.add_argument("--refined", action="store_true", help="use the prompt that asks for exact face expressions")
     ap.add_argument("--limit", type=int, default=0, help="only caption this many combos (testing)")
     args = ap.parse_args()
     cfg = Config()
-    cfg.refined = args.refined
 
     with open(args.catalog, encoding="utf-8") as f:
         catalog = [json.loads(line) for line in f if line.strip()]

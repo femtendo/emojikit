@@ -64,6 +64,7 @@ emoji, none in code or commit messages).
 | `t` | mood tags from the list above |
 | `c` | priority groups of the two emoji (animal, tech, heart, food, symbol), when any |
 | `u` | explicit URL, only when it differs from the standard pattern |
+| `v` | `1` when a person has checked the description (see `data/reviews.jsonl`) |
 
 Image URL: `https://www.gstatic.com/android/keyboard/emojikitchen/{dt}/u{a}/u{a}_u{b}.png`
 (codepoint sequences such as `2764-fe0f` become `u2764-ufe0f`).
@@ -75,7 +76,7 @@ Needs Python 3.10+ and Pillow.
 ```
 python scripts/fetch_catalog.py                 # download the combination list -> work/catalog.jsonl
 python scripts/caption.py --workers 12          # describe every combo -> work/captions.jsonl
-python scripts/build_index.py                   # merge -> data/index.jsonl.gz
+python scripts/build_index.py                   # merge, then apply data/reviews.jsonl -> data/index.jsonl.gz
 ```
 
 `caption.py` works with any OpenAI-compatible vision endpoint, configured by environment variables:
@@ -96,28 +97,35 @@ interrupted run resumes. Combos whose image does not exist (HTTP 404) are skippe
 `work/gone.jsonl`. The shipped index took about 16,300 requests and under a dollar on a small vision model
 with reasoning turned off.
 
-## <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u2705/u2705_u1f980.png" height="28" alt="A crab on an orange clipboard with a green check mark"> Review the descriptions by hand
+## <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u2705/u2705_u1f980.png" height="28" alt="A crab on an orange clipboard with a green check mark"> Check and fix descriptions
 
 ```
-python scripts/review_page.py --serve             # then open http://localhost:8700/
-python scripts/review_page.py --out work/review   # or write a static copy and open index.html
+python scripts/review_page.py          # builds review/index.html from data/index.jsonl.gz
 ```
 
-A grid of every described combo: the picture, the two source names, the description and the tags, with
-**right / wrong** buttons and an optional "what it really shows" field. The default order is a seeded random
-shuffle, so the first pages are a fair sample; the header shows how many you have reviewed and the share
-marked wrong. "review high risk one by one" shows a single high-risk combo at a time with big right / wrong buttons (keys Y, N, S, B). Two extra tabs list the likeliest errors first: **high risk** (a copied description, or one that leaves out a source emoji;
-weighted from hand-review results, plus a "second look" description from a repeat pass) and **category mismatch** (a mood tag nothing in the combo supports). You can also search, filter by tag or review status, and export the verdicts as JSON. In
-`--serve` mode the page reads the captions file on every refresh and saves verdicts to
-`work/verdicts.jsonl`. The server listens on the loopback address only.
+Open `review/index.html` in a browser. It needs only the shipped index, no server and no model access.
+
+- **Grid**: every combo with its picture, source names, description and tags, ✓ right / ✗ wrong buttons and a
+  "what it really shows" field. The default order is a seeded random shuffle, so the first pages are a fair sample.
+- **High risk**: descriptions most likely to be wrong first (the same text copied onto several combos, or text that
+  seems to leave out one of the two source emoji). Marking one right, or wrong with a fix, takes it off the list.
+  **review high risk one by one** shows one at a time with big buttons (keys Y, N, S, B).
+- **Category mismatch**: combos whose first mood tag nothing in the description supports.
+- **Favourites**: star combos you like and export the list.
+
+Marks stay in your browser. **export reviews** downloads them as lines for `data/reviews.jsonl`, which is how a
+fix gets into the index: see `CONTRIBUTING.md`. `python scripts/build_index.py` applies that file on top of the
+model text, and it survives regenerating the index.
 
 ## <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u1f9ec/u1f9ec_u1f35b.png" height="28" alt="A magnifying glass over a DNA helix showing curry bowls"> How accurate it is
 
-Descriptions are written by a vision model from the images and checked for shape, not for truth. The only
-measurement so far is a hand-labeled sample of 54 combos, scored by keyword: about 95% of the key objects
-were named. That is not an audit of the whole index. Some descriptions are wrong in small ways (the chef
-above is holding a frying pan, and the index says "egg inside"). Look at an image before using it as a logo,
-and use the review page's random order to measure a real error rate.
+Descriptions are written by a vision model from the images and checked for shape, not for truth. One
+measurement exists: a hand-labeled sample of 54 combos, scored by keyword, where about 95% of the key objects
+were named. That is not an audit of the whole index. A further 163 combos have been checked by hand
+(`data/reviews.jsonl`): 134 were right and 29 corrected. Those were picked from the likeliest-wrong list, so
+they overstate the error rate. The usual miss is a face emoji described as just "a sad face" or "a smiling
+ball". Look at an image before using it as a logo, and use the review page's random order to measure a real
+error rate.
 
 24 combos are left out because Google does not host their image.
 

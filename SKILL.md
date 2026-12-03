@@ -92,5 +92,6 @@ images yourself unless they ask.
   `n` source emoji names, `d` description, `t` mood tags, `c` priority groups. The image URL is rebuilt from
   `a`, `b` and `dt`.
 - `scripts/search.py`, `scripts/brandkit.py`: the tools above. Standard library only.
-- `scripts/fetch_catalog.py`, `caption.py`, `build_index.py`, `review_page.py`: regenerate and check the
-  index (see the README).
+- `scripts/fetch_catalog.py`, `caption.py`, `build_index.py`: regenerate the index (see the README).
+- `scripts/review_page.py`, `data/reviews.jsonl`: a page for checking descriptions, and the list of human
+  checks and fixes applied to the index. Rows with `"v": 1` have been checked by a person.

@@ -10,7 +10,7 @@
   header input[type=search] { width: 220px; }
   .stats { color: var(--mute); margin-left: auto; }
   main { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; padding: 16px; }
-  .card { border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; position: relative; }
   .card.ok { border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); }
   .card.bad { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
   .card img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: 6px; }
@@ -22,19 +22,20 @@
   .card.ok .yes { background: var(--ok); color: #fff; }
   .card.bad .no { background: var(--bad); color: #fff; }
   .fix { width: 100%; box-sizing: border-box; font: inherit; }
+  .star { position: absolute; top: 14px; right: 14px; font-size: 20px; line-height: 1; cursor: pointer; background: #fffc; border: 0; border-radius: 12px; padding: 2px 6px; color: #aaa; }
+  .star.on { color: #e9a23b; }
+  .checked { font-size: 11px; color: var(--ok); }
   nav { display: flex; gap: 10px; justify-content: center; align-items: center; padding: 8px 16px 28px; }
   nav button { font: inherit; padding: 5px 12px; }
+  #msg { padding: 40px; text-align: center; color: var(--mute); }
   .tabs { display: flex; gap: 6px; padding: 8px 16px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   .tabs button { font: inherit; padding: 6px 12px; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; background: none; cursor: pointer; color: inherit; }
   .tabs button.on { background: var(--line); font-weight: 600; }
+  .tabs .go { margin-left: auto; background: var(--ok); color: #fff; border-radius: 8px; border: 0; font-weight: 600; }
   #tabnote { padding: 8px 16px 0; color: var(--mute); font-size: 13px; }
-  .second { font-size: 13px; color: var(--mute); font-style: italic; white-space: pre-line; }
-  .use { font: inherit; font-size: 12px; cursor: pointer; padding: 3px; flex: 1; }
-  #solo .second { white-space: pre-line; font-size: 16px; max-width: 560px; text-align: center; }
   .why { display: flex; flex-wrap: wrap; gap: 4px; }
   .why span { font-size: 11px; padding: 1px 6px; border-radius: 10px; background: #e8a33a33; border: 1px solid #e8a33a88; }
   .why span.c { background: #4a8fe733; border-color: #4a8fe788; }
-  .tabs .go { margin-left: auto; background: var(--ok); color: #fff; border-radius: 8px; border: 0; font-weight: 600; }
   #solo { position: fixed; inset: 0; z-index: 20; background: Canvas; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 16px; overflow: auto; }
   #solo[hidden] { display: none; }
   #solo .top { width: min(560px, 100%); display: flex; justify-content: space-between; align-items: center; color: var(--mute); }
@@ -43,26 +44,24 @@
   #solo .names { font-size: 14px; } #solo .desc { font-size: 20px; text-align: center; max-width: 560px; }
   #solo .big { display: flex; gap: 12px; width: min(560px, 100%); }
   #solo .big button { flex: 1; font: inherit; font-size: 20px; padding: 14px; cursor: pointer; border: 0; border-radius: 10px; color: #fff; }
-  #solo .big .alt { background: #4a8fe7; font-size: 15px; padding: 9px; } #solo .big .alt[hidden] { display: none; }
   #solo .big .no { background: var(--bad); } #solo .big .yes { background: var(--ok); }
   #solo .nav { color: var(--mute); font-size: 12px; display: flex; gap: 10px; align-items: center; }
   #solo input { width: min(560px, 100%); box-sizing: border-box; font: inherit; padding: 6px; }
-  #msg { padding: 40px; text-align: center; color: var(--mute); }
 </style>
 <header>
   <input id="q" type="search" placeholder="search description, names, tags">
   <select id="tag"><option value="">any tag</option></select>
   <select id="status">
     <option value="">all</option><option value="todo">not reviewed</option>
-    <option value="ok">marked right</option><option value="bad">marked wrong</option>
+    <option value="ok">marked right</option><option value="bad">marked wrong</option><option value="fav">favourites</option>
   </select>
   <select id="order">
-    <option value="random">random order (fair sample)</option><option value="risk">riskiest first</option><option value="key">catalog order</option>
+    <option value="random">random order (fair sample)</option><option value="risk">riskiest first</option><option value="key">index order</option>
   </select>
   <label>seed <input id="seed" type="number" value="1" style="width:64px"></label>
   <select id="size"><option>24</option><option selected>48</option><option>96</option></select>
-  <button id="refresh" title="load newly written captions">refresh data</button>
-  <button id="export">export verdicts</button>
+  <button id="exp" title="your right/wrong marks as lines for data/reviews.jsonl, to send in a pull request">export reviews</button>
+  <button id="expfav" title="the combos you starred, as JSON">export favourites</button>
   <span class="stats" id="stats"></span>
 </header>
 <div class="tabs" id="tabs"></div>
@@ -74,13 +73,11 @@
   <img id="si" alt="">
   <div class="names" id="snm"></div>
   <div class="desc" id="sd"></div>
-  <div class="second" id="s2"></div>
   <div class="tags" id="st"></div>
   <div class="why" id="sw"></div>
   <input id="sfix" placeholder="what it really shows (optional, then press wrong)">
   <div class="big"><button class="no" id="sno">✗ wrong</button><button class="yes" id="syes">✓ right</button></div>
-  <div class="big"><button class="alt" id="s2b">use second look (2)</button><button class="alt" id="s3b">use refined look (3)</button></div>
-  <div class="nav"><button id="sback">&larr; back</button><button id="sskip">skip</button><span>keys: Y right, N wrong, 2 use second look, 3 use refined look, S skip, B back</span></div>
+  <div class="nav"><button id="sback">&larr; back</button><button id="sskip">skip</button><span>keys: Y right, N wrong, S skip, B back</span></div>
 </div>
 <nav>
   <button id="prev">&larr; prev</button>
@@ -88,34 +85,36 @@
   <button id="next">next &rarr;</button>
   <label>go to page <input id="jump" type="number" min="1" style="width:70px"></label>
 </nav>
+<script src="data.js"></script>
 <script>
 const URL_BASE = "https://www.gstatic.com/android/keyboard/emojikitchen";
+// row: [key, a, b, date, names, description, tags, explicit url, groups, flags, risk score, 1 if already reviewed]
 const cp = c => "u" + c.split("-").join("-u");
 const imgUrl = r => r[7] || `${URL_BASE}/${r[3]}/${cp(r[1])}/${cp(r[1])}_${cp(r[2])}.png`;
 const names = n => n.replaceAll("_", " ").replaceAll("-", " + ");
 const $ = id => document.getElementById(id);
-const served = location.protocol.startsWith("http");
+const LS = "emojikit.verdicts", LSF = "emojikit.favourites";
+const rows = window.DATA || [];
+const read = (key, empty) => { try { return JSON.parse(localStorage.getItem(key) || empty); } catch (e) { return JSON.parse(empty); } };
+const verdicts = read(LS, "{}"), favs = read(LSF, "{}");
+const store = () => { try { localStorage.setItem(LS, JSON.stringify(verdicts)); localStorage.setItem(LSF, JSON.stringify(favs)); } catch (e) {} };
+
 const WHY = {
   vague: "description is vague, very short, or names the emoji instead of what is drawn",
   long: "description is much longer than asked for",
   hedged: "description hedges (maybe, appears, possibly)",
-  duplicate: "the exact same description is used on 3+ combos (about 40% of these were wrong in hand review)",
+  duplicate: "the exact same description is used on 3+ combos",
   unrelated: "description shows neither source emoji",
-  disagree: "a second pass by the same model describes this picture with very different words",
-  missing: "description does not seem to show one of the two source emoji (about 28% wrong in hand review)",
-};
-const TABS = {
-  all: ["all", "Every described combo.", r => true],
-  high: ["high risk", "The description looks unreliable: copied onto several combos, it seems to leave out a source emoji, or a second pass by the same model describes the picture very differently (shown as \"second look\"). Riskiest first.", r => r[10] >= HIGH_AT && !resolved(r[0])],  // right, or wrong with a correction, takes it off the list, live
-  cat: ["category mismatch", "The first mood tag claims a category (food, techy, love, nature, spooky, sporty, magic) that neither the description, the source names nor the emoji's own category supports. The description may be right and the tag wrong; mark ✗ only if the description is wrong.", r => r[9].some(f => f.startsWith("cat:"))],
+  missing: "description does not seem to show one of the two source emoji",
 };
 const HIGH_AT = 3;  // risk score from scripts/risk.py; vague-only descriptions score 1 and stay out
-const resolved = k => { const v = verdicts[k]; return !!v && (v.s === "ok" || (v.s === "bad" && !!v.d)); };
-let tab = "all";
-const LS = "emojikit.verdicts";
-
-let rows = [], view = [], page = 0, verdicts = {};
-try { verdicts = JSON.parse(localStorage.getItem(LS) || "{}"); } catch (e) { verdicts = {}; }
+const resolved = r => !!r[11] || verdicts[r[0]]?.s === "ok" || (verdicts[r[0]]?.s === "bad" && !!verdicts[r[0]].d);
+const TABS = {
+  all: ["all", "Every described combo.", r => true],
+  high: ["high risk", "The description looks unreliable: copied onto several combos, or it seems to leave out one of the two source emoji. Riskiest first. Combos you mark right, or wrong with a fix, leave this list.", r => r[10] >= HIGH_AT && !resolved(r)],
+  cat: ["category mismatch", "The first mood tag claims a category (food, techy, love, nature, spooky, sporty, magic) that nothing in the description, the source names or the emoji's own category supports. The description may be right and the tag wrong.", r => r[9].some(f => f.startsWith("cat:"))],
+};
+let tab = "all", view = [], page = 0;
 
 function hash(s, seed) { // small deterministic string hash, so "random" order is repeatable per seed
   let h = 2166136261 ^ seed;
@@ -123,55 +122,50 @@ function hash(s, seed) { // small deterministic string hash, so "random" order i
   return h >>> 0;
 }
 
-async function loadData() {
-  if (served) {
-    rows = await (await fetch("/data.json", { cache: "no-store" })).json();
-    try { Object.assign(verdicts, await (await fetch("/verdicts", { cache: "no-store" })).json()); } catch (e) {}
-  } else if (window.DATA) {
-    rows = window.DATA;
-  }
+function init() {
   const tags = new Set(rows.flatMap(r => r[6]));
-  const sel = $("tag"), cur = sel.value;
-  sel.length = 1;
-  [...tags].sort().forEach(t => sel.add(new Option(t, t)));
-  sel.value = cur;
-  drawTabs();
+  [...tags].sort().forEach(t => $("tag").add(new Option(t, t)));
   apply(false);
 }
 
 function apply(resetPage = true) {
   const q = $("q").value.toLowerCase().split(/\s+/).filter(Boolean);
-  const tag = $("tag").value, st = $("status").value, seed = +$("seed").value || 0;
+  const tag = $("tag").value, st = $("status").value, seed = +$("seed").value || 0, test = TABS[tab][2];
   view = rows.filter(r => {
-    if (!TABS[tab][2](r)) return false;
+    if (!test(r)) return false;
     if (tag && !r[6].includes(tag)) return false;
     const v = verdicts[r[0]]?.s;
-    if (st === "todo" && v) return false;
+    if (st === "todo" && (v || r[11])) return false;
     if (st === "ok" && v !== "ok") return false;
     if (st === "bad" && v !== "bad") return false;
+    if (st === "fav" && !favs[r[0]]) return false;
     if (q.length) {
       const hay = (r[5] + " " + names(r[4]) + " " + r[6].join(" ")).toLowerCase();
       if (!q.every(w => hay.includes(w))) return false;
     }
     return true;
   });
-  if ($("order").value === "risk") view = view.map(r => [-r[10], hash(r[0], seed), r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
-  else if ($("order").value === "random") view = view.map(r => [hash(r[0], seed), r]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const order = $("order").value;
+  if (order === "risk") view = view.map(r => [-r[10], hash(r[0], seed), r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+  else if (order === "random") view = view.map(r => [hash(r[0], seed), r]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   if (resetPage) page = 0;
-  render();
-  drawTabs();
+  render(); drawTabs();
 }
 
 function save(k, s, d) {
   if (s) verdicts[k] = { s, d: d || "" }; else delete verdicts[k];
-  localStorage.setItem(LS, JSON.stringify(verdicts));
-  if (served) fetch("/verdict", { method: "POST", body: JSON.stringify({ k, s: s || "", d: d || "" }) }).catch(() => {});
+  store();
 }
 
 function stats() {
   const vs = Object.values(verdicts), ok = vs.filter(v => v.s === "ok").length, bad = vs.filter(v => v.s === "bad").length;
   const rate = ok + bad ? ` · ${(100 * bad / (ok + bad)).toFixed(1)}% wrong` : "";
-  $("stats").textContent = `${rows.length.toLocaleString()} described · ${view.length.toLocaleString()} shown · reviewed ${ok + bad} (✓${ok} ✗${bad})${rate}`;
+  $("stats").textContent = `${rows.length.toLocaleString()} described · ${view.length.toLocaleString()} shown · you reviewed ${ok + bad} (✓${ok} ✗${bad})${rate}`;
+}
+
+function chips(r) {
+  return r[9].map(f => { const sp = document.createElement("span"); const c = f.startsWith("cat:"); sp.className = c ? "c" : "";
+    sp.textContent = c ? "tag: " + f.slice(4) : f; sp.title = c ? `first tag is "${f.slice(4)}" but nothing drawn or named fits it` : WHY[f] || f; return sp; });
 }
 
 function card(r) {
@@ -182,26 +176,32 @@ function card(r) {
   const nm = document.createElement("div"); nm.className = "names"; nm.textContent = names(r[4]);
   const d = document.createElement("div"); d.className = "desc"; d.textContent = r[5];
   const t = document.createElement("div"); t.className = "tags"; t.textContent = r[6].join(" · ");
-  const why = document.createElement("div"); why.className = "why";
-  for (const f of r[9]) { const sp = document.createElement("span"); const c = f.startsWith("cat:"); sp.className = c ? "c" : "";
-    sp.textContent = c ? "tag: " + f.slice(4) : f; sp.title = c ? `first tag is "${f.slice(4)}" but nothing drawn or named fits it` : WHY[f] || f; why.append(sp); }
-  const second = document.createElement("div"); second.className = "second";
-  second.textContent = [r[11] && "second look: " + r[11], r[12] && "refined look: " + r[12]].filter(Boolean).join("\n");
-  const use = (label, text) => { const b = document.createElement("button"); b.className = "use"; b.textContent = label; b.title = text;
-    b.onclick = () => { save(r[0], "bad", text); apply(false); }; return b; };
-  const alts = [r[11] && use("use 2nd", r[11]), r[12] && use("use refined", r[12])].filter(Boolean);
+  const why = document.createElement("div"); why.className = "why"; why.append(...chips(r));
   const act = document.createElement("div"); act.className = "actions";
   const yes = document.createElement("button"); yes.className = "yes"; yes.textContent = "✓ right";
   const no = document.createElement("button"); no.className = "no"; no.textContent = "✗ wrong";
   const fix = document.createElement("input"); fix.className = "fix"; fix.placeholder = "what it really shows (optional)";
   fix.hidden = !(v && v.s === "bad"); fix.value = v?.d || "";
+  const star = document.createElement("button"); star.className = "star" + (favs[r[0]] ? " on" : ""); star.textContent = "★"; star.title = "favourite";
+  star.onclick = () => { favs[r[0]] ? delete favs[r[0]] : (favs[r[0]] = 1); store(); star.classList.toggle("on"); };
   yes.onclick = () => { save(r[0], v?.s === "ok" ? "" : "ok"); apply(false); };
   no.onclick = () => { save(r[0], v?.s === "bad" ? "" : "bad", fix.value); apply(false); };
-  fix.onchange = () => save(r[0], "bad", fix.value);
+  fix.onchange = () => { save(r[0], "bad", fix.value); apply(false); };
   act.append(yes, no);
-  el.append(img, nm, d, ...(r[11] || r[12] ? [second] : []), t, ...(r[9].length ? [why] : []), act, ...(alts.length ? [Object.assign(document.createElement("div"), { className: "actions" })] : []), fix);
-  if (alts.length) el.children[el.children.length - 2].append(...alts);
+  el.append(img, star, nm, d, t, ...(r[9].length ? [why] : []));
+  if (r[11]) { const c = document.createElement("div"); c.className = "checked"; c.textContent = "✓ already reviewed"; el.append(c); }
+  el.append(act, fix);
   return el;
+}
+
+function render() {
+  const size = +$("size").value, pages = Math.max(1, Math.ceil(view.length / size));
+  page = Math.min(page, pages - 1);
+  $("grid").replaceChildren(...view.slice(page * size, (page + 1) * size).map(card));
+  $("msg").hidden = view.length > 0; $("msg").textContent = rows.length ? "nothing matches" : "no data: run scripts/review_page.py to build this page";
+  $("where").textContent = `page ${page + 1} of ${pages}`;
+  $("prev").disabled = page === 0; $("next").disabled = page >= pages - 1;
+  stats();
 }
 
 function drawTabs() {
@@ -209,7 +209,7 @@ function drawTabs() {
   for (const [id, [label, , test]] of Object.entries(TABS)) {
     const b = document.createElement("button"); b.className = id === tab ? "on" : "";
     b.textContent = `${label} (${(id === "all" ? rows.length : rows.filter(test).length).toLocaleString()})`;
-    b.onclick = () => { tab = id; if (id !== "all") $("order").value = "risk"; else if ($("order").value === "risk") $("order").value = "random"; drawTabs(); apply(); };
+    b.onclick = () => { tab = id; $("order").value = id === "all" ? "random" : "risk"; apply(); };
     box.append(b);
   }
   const go = document.createElement("button"); go.className = "go"; go.textContent = "▶ review high risk one by one";
@@ -219,17 +219,17 @@ function drawTabs() {
 
 let queue = [], qi = 0;
 function soloStart() {
-  const seed = +$("seed").value || 0;  // always the high-risk list, riskiest first, whatever tab is open
-  queue = rows.filter(r => TABS.high[2](r) && !verdicts[r[0]]).map(r => [-r[10], hash(r[0], seed), r])
-    .sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]); qi = 0; $("solo").hidden = false; soloShow();
+  const seed = +$("seed").value || 0;
+  queue = rows.filter(TABS.high[2]).map(r => [-r[10], hash(r[0], seed), r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+  qi = 0; $("solo").hidden = false; soloShow();
 }
 function soloShow() {
-  if (qi >= queue.length) { $("sn").textContent = "all high-risk combos reviewed"; $("si").removeAttribute("src"); ["snm", "sd", "s2", "st", "sw"].forEach(i => $(i).textContent = ""); $("sfix").hidden = true; return; }
+  if (qi >= queue.length) { $("sn").textContent = "all high-risk combos reviewed"; $("si").removeAttribute("src"); ["snm", "sd", "st"].forEach(i => $(i).textContent = ""); $("sw").replaceChildren(); $("sfix").hidden = true; return; }
   const r = queue[qi];
   $("sn").textContent = `${qi + 1} of ${queue.length} high-risk combos not yet reviewed`;
   $("si").src = imgUrl(r); $("si").alt = r[5];
-  $("snm").textContent = names(r[4]); $("sd").textContent = r[5]; $("s2").textContent = [r[11] && "second look: " + r[11], r[12] && "refined look: " + r[12]].filter(Boolean).join("\n"); $("s2b").hidden = !r[11]; $("s3b").hidden = !r[12]; $("st").textContent = r[6].join(" · ");
-  $("sw").replaceChildren(...r[9].map(f => { const sp = document.createElement("span"); const c = f.startsWith("cat:"); sp.className = c ? "c" : ""; sp.textContent = c ? "tag: " + f.slice(4) : f; sp.title = c ? "" : WHY[f] || f; return sp; }));
+  $("snm").textContent = names(r[4]); $("sd").textContent = r[5]; $("st").textContent = r[6].join(" · ");
+  $("sw").replaceChildren(...chips(r));
   $("sfix").hidden = false; $("sfix").value = verdicts[r[0]]?.d || "";
   const nx = queue[qi + 1]; if (nx) new Image().src = imgUrl(nx);
 }
@@ -237,43 +237,36 @@ function soloAnswer(s) {
   if (qi >= queue.length) return;
   save(queue[qi][0], s, s === "bad" ? $("sfix").value : ""); qi++; soloShow(); stats(); drawTabs();
 }
-function soloUse(i) {
-  if (qi >= queue.length || !queue[qi][i]) return;
-  save(queue[qi][0], "bad", queue[qi][i]); qi++; soloShow(); stats(); drawTabs();
-}
 function soloClose() { $("solo").hidden = true; apply(false); }
 $("syes").onclick = () => soloAnswer("ok"); $("sno").onclick = () => soloAnswer("bad");
 $("sskip").onclick = () => { if (qi < queue.length) { qi++; soloShow(); } };
 $("sback").onclick = () => { if (qi > 0) { qi--; soloShow(); } };
-$("s2b").onclick = () => soloUse(11); $("s3b").onclick = () => soloUse(12);
 $("sx").onclick = soloClose;
 addEventListener("keydown", e => {
   if ($("solo").hidden || e.target.tagName === "INPUT" || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === "y") soloAnswer("ok"); else if (k === "n") soloAnswer("bad");
-  else if (k === "2") soloUse(11); else if (k === "3") soloUse(12); else if (k === "s") $("sskip").click(); else if (k === "b") $("sback").click(); else if (k === "escape") soloClose();
+  else if (k === "s") $("sskip").click(); else if (k === "b") $("sback").click(); else if (k === "escape") soloClose();
 });
-
-function render() {
-  const size = +$("size").value, pages = Math.max(1, Math.ceil(view.length / size));
-  page = Math.min(page, pages - 1);
-  const grid = $("grid"); grid.replaceChildren(...view.slice(page * size, (page + 1) * size).map(card));
-  $("msg").hidden = view.length > 0; $("msg").textContent = rows.length ? "nothing matches" : "no data yet";
-  $("where").textContent = `page ${page + 1} of ${pages}`;
-  $("prev").disabled = page === 0; $("next").disabled = page >= pages - 1;
-  stats();
-}
 
 ["q", "tag", "status", "order", "seed", "size"].forEach(id => $(id).addEventListener(id === "q" || id === "seed" ? "input" : "change", () => apply()));
 $("prev").onclick = () => { page--; render(); scrollTo(0, 0); };
 $("next").onclick = () => { page++; render(); scrollTo(0, 0); };
 $("jump").onchange = () => { page = Math.max(0, (+$("jump").value || 1) - 1); render(); scrollTo(0, 0); };
-$("refresh").onclick = loadData;
-$("export").onclick = () => {
-  const out = Object.entries(verdicts).map(([k, v]) => ({ k, verdict: v.s, correction: v.d || undefined }));
+function download(name, text) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }));
-  a.download = "emojikit-verdicts.json"; a.click();
+  a.href = URL.createObjectURL(new Blob([text], { type: "application/json" })); a.download = name; a.click();
+}
+$("exp").onclick = () => {  // right = confirmed as is; wrong with a fix = correction; wrong without a fix cannot be applied
+  const lines = [], skipped = [];
+  for (const [k, v] of Object.entries(verdicts)) {
+    if (v.s === "ok") lines.push({ k, ok: true });
+    else if (v.d) lines.push({ k, d: v.d });
+    else skipped.push(k);
+  }
+  download("reviews.jsonl", lines.map(l => JSON.stringify(l)).join("\n") + "\n");
+  if (skipped.length) $("stats").textContent = `${skipped.length} marked wrong without a fix were left out: add the real description to include them`;
 };
-loadData();
+$("expfav").onclick = () => download("favourites.json", JSON.stringify(Object.keys(favs).map(k => { const r = rows.find(x => x[0] === k); return r ? { k, names: names(r[4]), description: r[5], url: imgUrl(r) } : { k }; }), null, 1));
+init();
 </script>

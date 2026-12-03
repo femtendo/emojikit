@@ -45,6 +45,39 @@ The two source names rarely tell you what you get:
 | <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u1f373/u1f373_u1fad5.png" height="72" alt="Chef with a fondue pot head"> | fried egg + fondue | a chef whose head is a fondue pot on a flame, holding a pan |
 | <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20240530/u1f4da/u1f4da_u1f4fa.png" height="72" alt="A television held open like a book"> | books + tv | a retro television sitting in an open book, held by two hands |
 
+## <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20240206/u1f4bb/u1f4bb_u1f4e6.png" height="28" alt="A laptop showing a cardboard package"> Demo: one project, three levels
+
+A made-up project, `pomodoro`, a small command-line task timer. Each pick came from a search by what is drawn
+and was looked at before it was kept. The same five combos serve every level, so it reads as one set.
+
+| job | picture | search that found it | what is drawn |
+|---|---|---|---|
+| logo | <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u2705/u2705_u1f345.png" height="64" alt="Clipboard checklist with tomatoes and a check mark"> | `search.py "clipboard checklist check mark"` | a red clipboard, tomato checklist, green check mark |
+| Install | <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20240206/u1f4bb/u1f4bb_u1f4e6.png" height="64" alt="Laptop showing a package box"> | `search.py "package box delivery"` | a laptop displaying a cardboard package |
+| Configuration | <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u1f6e0-ufe0f/u1f6e0-ufe0f_u2699-ufe0f.png" height="64" alt="A gear above a torso holding a wrench"> | `search.py "gear wrench settings"` | a gear above a suited torso holding a wrench |
+| tip | <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20231113/u1f4a1/u1f4a1_u1f428.png" height="64" alt="Koala under a lightbulb"> | `search.py "lightbulb idea"` | a koala looking up at a glowing lightbulb |
+| warning | <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20230418/u26a0-ufe0f/u26a0-ufe0f_u1f5a8-ufe0f.png" height="64" alt="Printer with a warning triangle"> | `search.py "warning triangle caution"` | a warning triangle over a printer |
+
+**Restrained**: the logo, nothing else.
+
+> <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u2705/u2705_u1f345.png" width="96" alt="Clipboard checklist with tomatoes"> **pomodoro**
+>
+> Install, usage and configuration are plain headings.
+
+**Balanced**: the logo plus a marker in each major heading.
+
+> ## <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20240206/u1f4bb/u1f4bb_u1f4e6.png" height="28" alt="Laptop showing a package"> Install
+> ## <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u1f6e0-ufe0f/u1f6e0-ufe0f_u2699-ufe0f.png" height="28" alt="Gear above a torso with a wrench"> Configuration
+
+**Maximal**: the same markers, plus a fixed role for callouts.
+
+> <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20231113/u1f4a1/u1f4a1_u1f428.png" height="24" alt="Koala under a lightbulb"> **Tip:** run `pomodoro start --long` for a 50 minute block.
+>
+> <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20230418/u26a0-ufe0f/u26a0-ufe0f_u1f5a8-ufe0f.png" height="24" alt="Printer with a warning triangle"> **Warning:** `pomodoro reset` clears today's log.
+
+Not every search lands. A search for "database" finds nothing, and a few top hits needed a look to see they were
+wrong. That is why the skill says to check the picture, not only the description.
+
 ## <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20250130/u1f50e/u1f50e_u1f41e.png" height="28" alt="A magnifying glass focused on a ladybug"> Use
 
 ```

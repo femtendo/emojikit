@@ -16,6 +16,15 @@ PROMPT = (
     'JSON only: [{{"n":1,"d":"<=12 words, concrete","t":[3 of: ' + ",".join(TAGS) + "]}}]"
 )
 
+# Variant tuned on hand-reviewed errors: the usual miss was a face emoji described as just "a sad face" or
+# "a smiling ball". This one asks for the exact expression and for both emoji to be named.
+PROMPT_REFINED = (
+    "Each numbered tile is ONE image made by merging two emoji. The two emoji per tile: {hints}. "
+    "Describe what is actually drawn and how the two combine. Both listed emoji must show up in your words: "
+    "name a face by its exact expression (anguished, unamused, sneezing, relieved...), never just 'sad face' or 'smiling ball'. "
+    'JSON only: [{{"n":1,"d":"<=14 words, concrete","t":[3 of: ' + ",".join(TAGS) + "]}}]"
+)
+
 TILE = 256
 
 # Priority groups, derived from Google's own emoji categories (no model involved). Flags are not a group:

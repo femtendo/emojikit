@@ -21,10 +21,10 @@ import risk  # noqa: E402
 TEMPLATE = os.path.join(HERE, "review.html")
 
 
-def build_rows(catalog, captions, recheck=None):
-    """Compact rows [k, a, b, dt, n, description, tags, explicit url or "", groups, risk flags, risk score, second-pass description] for combos
+def build_rows(catalog, captions, recheck=None, refined=None):
+    """Compact rows [k, a, b, dt, n, description, tags, explicit url or "", groups, risk flags, risk score, second-pass description, refined-prompt description] for combos
     that have a caption. Flags come from risk.py; "cat:" flags mean the tags or category look off."""
-    recheck = recheck or {}
+    recheck, refined = recheck or {}, refined or {}
     dup = risk.duplicate_counts(c["d"] for c in captions.values())
     sigs = risk.signatures((e["n"], captions[e["k"]]["d"]) for e in catalog if e["k"] in captions)
     rows = []
@@ -36,7 +36,8 @@ def build_rows(catalog, captions, recheck=None):
         fl = risk.flags(e["n"], c["d"], c["t"], groups, dup[c["d"].lower().strip(" .")], sigs,
                          recheck[e["k"]]["d"] if e["k"] in recheck else None)
         rows.append([e["k"], e["a"], e["b"], e["dt"], e["n"], c["d"], c["t"], e.get("u", ""), groups, fl, risk.score(fl),
-                     recheck[e["k"]]["d"] if e["k"] in recheck else ""])
+                     recheck[e["k"]]["d"] if e["k"] in recheck else "",
+                     refined[e["k"]]["d"] if e["k"] in refined else ""])
     return rows
 
 
@@ -65,10 +66,11 @@ def latest_verdicts(path):
     return state
 
 
-def load_rows(catalog_path, captions_path, recheck_path="work/recheck.jsonl"):
+def load_rows(catalog_path, captions_path, recheck_path="work/recheck.jsonl", refined_path="work/refined.jsonl"):
     captions = {r["k"]: r for r in read_jsonl(captions_path)}
     recheck = {r["k"]: r for r in read_jsonl(recheck_path)}
-    return build_rows(read_jsonl(catalog_path), captions, recheck)
+    refined = {r["k"]: r for r in read_jsonl(refined_path)}
+    return build_rows(read_jsonl(catalog_path), captions, recheck, refined)
 
 
 def serve(args):

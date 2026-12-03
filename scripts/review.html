@@ -28,8 +28,9 @@
   .tabs button { font: inherit; padding: 6px 12px; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; background: none; cursor: pointer; color: inherit; }
   .tabs button.on { background: var(--line); font-weight: 600; }
   #tabnote { padding: 8px 16px 0; color: var(--mute); font-size: 13px; }
-  .second { font-size: 13px; color: var(--mute); font-style: italic; }
-  #solo .second { font-size: 16px; max-width: 560px; text-align: center; }
+  .second { font-size: 13px; color: var(--mute); font-style: italic; white-space: pre-line; }
+  .use { font: inherit; font-size: 12px; cursor: pointer; padding: 3px; flex: 1; }
+  #solo .second { white-space: pre-line; font-size: 16px; max-width: 560px; text-align: center; }
   .why { display: flex; flex-wrap: wrap; gap: 4px; }
   .why span { font-size: 11px; padding: 1px 6px; border-radius: 10px; background: #e8a33a33; border: 1px solid #e8a33a88; }
   .why span.c { background: #4a8fe733; border-color: #4a8fe788; }
@@ -42,6 +43,7 @@
   #solo .names { font-size: 14px; } #solo .desc { font-size: 20px; text-align: center; max-width: 560px; }
   #solo .big { display: flex; gap: 12px; width: min(560px, 100%); }
   #solo .big button { flex: 1; font: inherit; font-size: 20px; padding: 14px; cursor: pointer; border: 0; border-radius: 10px; color: #fff; }
+  #solo .big .alt { background: #4a8fe7; font-size: 15px; padding: 9px; } #solo .big .alt[hidden] { display: none; }
   #solo .big .no { background: var(--bad); } #solo .big .yes { background: var(--ok); }
   #solo .nav { color: var(--mute); font-size: 12px; display: flex; gap: 10px; align-items: center; }
   #solo input { width: min(560px, 100%); box-sizing: border-box; font: inherit; padding: 6px; }
@@ -77,7 +79,8 @@
   <div class="why" id="sw"></div>
   <input id="sfix" placeholder="what it really shows (optional, then press wrong)">
   <div class="big"><button class="no" id="sno">✗ wrong</button><button class="yes" id="syes">✓ right</button></div>
-  <div class="nav"><button id="sback">&larr; back</button><button id="sskip">skip</button><span>keys: Y = right, N = wrong, S = skip, B = back</span></div>
+  <div class="big"><button class="alt" id="s2b">use second look (2)</button><button class="alt" id="s3b">use refined look (3)</button></div>
+  <div class="nav"><button id="sback">&larr; back</button><button id="sskip">skip</button><span>keys: Y right, N wrong, 2 use second look, 3 use refined look, S skip, B back</span></div>
 </div>
 <nav>
   <button id="prev">&larr; prev</button>
@@ -103,10 +106,11 @@ const WHY = {
 };
 const TABS = {
   all: ["all", "Every described combo.", r => true],
-  high: ["high risk", "The description looks unreliable: copied onto several combos, it seems to leave out a source emoji, or a second pass by the same model describes the picture very differently (shown as \"second look\"). Riskiest first.", r => r[10] >= HIGH_AT && verdicts[r[0]]?.s !== "ok"],  // marking one right takes it off the list, live
+  high: ["high risk", "The description looks unreliable: copied onto several combos, it seems to leave out a source emoji, or a second pass by the same model describes the picture very differently (shown as \"second look\"). Riskiest first.", r => r[10] >= HIGH_AT && !resolved(r[0])],  // right, or wrong with a correction, takes it off the list, live
   cat: ["category mismatch", "The first mood tag claims a category (food, techy, love, nature, spooky, sporty, magic) that neither the description, the source names nor the emoji's own category supports. The description may be right and the tag wrong; mark ✗ only if the description is wrong.", r => r[9].some(f => f.startsWith("cat:"))],
 };
 const HIGH_AT = 3;  // risk score from scripts/risk.py; vague-only descriptions score 1 and stay out
+const resolved = k => { const v = verdicts[k]; return !!v && (v.s === "ok" || (v.s === "bad" && !!v.d)); };
 let tab = "all";
 const LS = "emojikit.verdicts";
 
@@ -181,7 +185,11 @@ function card(r) {
   const why = document.createElement("div"); why.className = "why";
   for (const f of r[9]) { const sp = document.createElement("span"); const c = f.startsWith("cat:"); sp.className = c ? "c" : "";
     sp.textContent = c ? "tag: " + f.slice(4) : f; sp.title = c ? `first tag is "${f.slice(4)}" but nothing drawn or named fits it` : WHY[f] || f; why.append(sp); }
-  const second = document.createElement("div"); second.className = "second"; second.textContent = r[11] ? "second look: " + r[11] : "";
+  const second = document.createElement("div"); second.className = "second";
+  second.textContent = [r[11] && "second look: " + r[11], r[12] && "refined look: " + r[12]].filter(Boolean).join("\n");
+  const use = (label, text) => { const b = document.createElement("button"); b.className = "use"; b.textContent = label; b.title = text;
+    b.onclick = () => { save(r[0], "bad", text); apply(false); }; return b; };
+  const alts = [r[11] && use("use 2nd", r[11]), r[12] && use("use refined", r[12])].filter(Boolean);
   const act = document.createElement("div"); act.className = "actions";
   const yes = document.createElement("button"); yes.className = "yes"; yes.textContent = "✓ right";
   const no = document.createElement("button"); no.className = "no"; no.textContent = "✗ wrong";
@@ -191,7 +199,8 @@ function card(r) {
   no.onclick = () => { save(r[0], v?.s === "bad" ? "" : "bad", fix.value); apply(false); };
   fix.onchange = () => save(r[0], "bad", fix.value);
   act.append(yes, no);
-  el.append(img, nm, d, ...(r[11] ? [second] : []), t, ...(r[9].length ? [why] : []), act, fix);
+  el.append(img, nm, d, ...(r[11] || r[12] ? [second] : []), t, ...(r[9].length ? [why] : []), act, ...(alts.length ? [Object.assign(document.createElement("div"), { className: "actions" })] : []), fix);
+  if (alts.length) el.children[el.children.length - 2].append(...alts);
   return el;
 }
 
@@ -219,7 +228,7 @@ function soloShow() {
   const r = queue[qi];
   $("sn").textContent = `${qi + 1} of ${queue.length} high-risk combos not yet reviewed`;
   $("si").src = imgUrl(r); $("si").alt = r[5];
-  $("snm").textContent = names(r[4]); $("sd").textContent = r[5]; $("s2").textContent = r[11] ? "second look: " + r[11] : ""; $("st").textContent = r[6].join(" · ");
+  $("snm").textContent = names(r[4]); $("sd").textContent = r[5]; $("s2").textContent = [r[11] && "second look: " + r[11], r[12] && "refined look: " + r[12]].filter(Boolean).join("\n"); $("s2b").hidden = !r[11]; $("s3b").hidden = !r[12]; $("st").textContent = r[6].join(" · ");
   $("sw").replaceChildren(...r[9].map(f => { const sp = document.createElement("span"); const c = f.startsWith("cat:"); sp.className = c ? "c" : ""; sp.textContent = c ? "tag: " + f.slice(4) : f; sp.title = c ? "" : WHY[f] || f; return sp; }));
   $("sfix").hidden = false; $("sfix").value = verdicts[r[0]]?.d || "";
   const nx = queue[qi + 1]; if (nx) new Image().src = imgUrl(nx);
@@ -228,16 +237,21 @@ function soloAnswer(s) {
   if (qi >= queue.length) return;
   save(queue[qi][0], s, s === "bad" ? $("sfix").value : ""); qi++; soloShow(); stats(); drawTabs();
 }
+function soloUse(i) {
+  if (qi >= queue.length || !queue[qi][i]) return;
+  save(queue[qi][0], "bad", queue[qi][i]); qi++; soloShow(); stats(); drawTabs();
+}
 function soloClose() { $("solo").hidden = true; apply(false); }
 $("syes").onclick = () => soloAnswer("ok"); $("sno").onclick = () => soloAnswer("bad");
 $("sskip").onclick = () => { if (qi < queue.length) { qi++; soloShow(); } };
 $("sback").onclick = () => { if (qi > 0) { qi--; soloShow(); } };
+$("s2b").onclick = () => soloUse(11); $("s3b").onclick = () => soloUse(12);
 $("sx").onclick = soloClose;
 addEventListener("keydown", e => {
   if ($("solo").hidden || e.target.tagName === "INPUT" || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === "y") soloAnswer("ok"); else if (k === "n") soloAnswer("bad");
-  else if (k === "s") $("sskip").click(); else if (k === "b") $("sback").click(); else if (k === "escape") soloClose();
+  else if (k === "2") soloUse(11); else if (k === "3") soloUse(12); else if (k === "s") $("sskip").click(); else if (k === "b") $("sback").click(); else if (k === "escape") soloClose();
 });
 
 function render() {

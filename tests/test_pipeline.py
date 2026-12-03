@@ -369,3 +369,11 @@ def test_second_pass_disagreement_adds_risk_and_shows_on_row():
     assert "disagree" not in risk.flags("cat-mat", "Red cat on a mat.", ["cute"], second="A red cat sitting on a mat")
     rows = review_page.build_rows(entries(1), {"k0": {"d": "Red cat on a mat", "t": []}}, {"k0": {"d": "Dragon"}})
     assert rows[0][11] == "Dragon"
+
+
+def test_review_rows_carry_refined_description_and_prompt_variant_exists():
+    import common
+    import review_page
+    rows = review_page.build_rows(entries(1), {"k0": {"d": "x", "t": []}}, {"k0": {"d": "second"}}, {"k0": {"d": "refined"}})
+    assert rows[0][11:13] == ["second", "refined"]
+    assert "{hints}" in common.PROMPT_REFINED and "exact expression" in common.PROMPT_REFINED

@@ -228,6 +228,39 @@ def test_search_ranks_by_distinct_words_matched():
     assert out[0]["k"] == "2"
 
 
+def test_search_ranks_content_matches_above_tag_only_matches():
+    rows = [
+        {"k": "0001", "a": "1", "b": "2", "dt": "d", "n": "x-y", "d": "plain square", "t": ["cozy"]},   # lowest key, tag only
+        {"k": "9999", "a": "3", "b": "4", "dt": "d", "n": "mug-z", "d": "cozy mug with steam", "t": []},
+    ]
+    assert [r["k"] for r in search.search(rows, "cozy")] == ["9999", "0001"]
+    assert [r["k"] for r in search.search(rows, "cozy", require_content=True)] == ["9999"]
+
+
+def test_search_ties_prefer_priority_groups_then_not_codepoint_order():
+    base = {"dt": "d", "n": "n", "d": "cat", "t": []}
+    rows = [{**base, "k": "a1", "a": "1", "b": "2"}, {**base, "k": "b2", "a": "3", "b": "4", "c": ["animal", "food"]},
+            {**base, "k": "c3", "a": "5", "b": "6", "c": ["heart"]}]
+    assert [r["k"] for r in search.search(rows, "cat")][:2] == ["b2", "c3"]
+    assert [r["k"] for r in search.search(rows, "cat", group="heart")] == ["c3"]
+
+
+def test_emoji_groups_from_google_categories():
+    assert common.emoji_groups({"category": "animals & nature", "subcategory": "animal-mammal", "alt": "cat"}) == {"animal"}
+    assert common.emoji_groups({"category": "objects", "subcategory": "computer", "alt": "laptop"}) == {"tech"}
+    assert common.emoji_groups({"category": "smileys & emotion", "subcategory": "heart", "alt": "red_heart"}) == {"heart"}
+    assert common.emoji_groups({"category": "food & drink", "subcategory": "drink", "alt": "coffee"}) == {"food"}
+    assert common.emoji_groups({"category": "objects", "subcategory": "tool", "alt": "hammer"}) == set()
+    assert common.emoji_groups({}) == set()
+
+
+def test_catalog_rows_carry_groups_from_both_emoji():
+    m = {"data": {"1f431": {"category": "animals & nature", "subcategory": "animal-mammal", "alt": "cat",
+                            "combinations": {"x": [combo("1f431", "2764-fe0f", "20240101")]}},
+                  "2764-fe0f": {"category": "smileys & emotion", "subcategory": "heart", "alt": "red heart", "combinations": {}}}}
+    assert fetch_catalog.build_rows(m)[0]["c"] == ["animal", "heart"]
+
+
 def test_search_filters_and_empty_results():
     assert [r["k"] for r in search.search(INDEX, tag="spooky")] == ["3"]
     assert [r["k"] for r in search.search(INDEX, name="cat")] == ["1"]

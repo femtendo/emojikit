@@ -1,40 +1,56 @@
-# emojikit
+<p align="center"><img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u1f373/u1f373_u1fad5.png" width="140" alt="A chef with a fondue pot for a head, holding a frying pan"></p>
 
-A searchable index of every Google Emoji Kitchen mashup, with a plain-language description of what each one
-actually looks like, plus tools to pick a small matching set for a project and paste it into a README, docs
-or site.
+<h1 align="center">emojikit</h1>
 
-Emoji Kitchen merges two emoji into one picture. The result is often not what the two names suggest, so
-choosing by name alone goes wrong. Each entry here carries a short description and mood tags, so you can
-search for the feeling you want ("cozy", "spooky", "techy") instead of guessing pairs.
+<p align="center"><b>Emoji, but the ones nobody else is using.</b></p>
 
-- **About 147,000 combos**, the newest design of every pair.
-- **No images stored.** Each result is a link to the copy Google hosts. Those images belong to Google.
-- **Works as a skill** (`SKILL.md`) for coding agents, and as plain command-line tools.
-- **Standard library only** for searching. Pillow is needed only to regenerate the index.
+Google's Emoji Kitchen merges two emoji into one picture, and there are well over a hundred thousand of them.
+Nobody can pick from that by name. A skull plus a butterfly is a skeleton with fairy wings and a wand; you
+would never guess it from the two words.
 
-## Use
+emojikit is an index of all **146,976** combos where every one has a short, plain description of what it
+actually looks like and a few mood tags. Search for a feeling ("cozy", "spooky", "techy") or a subject
+("coffee laptop"), get an image link back, and paste it into a README, docs page or site. Use one logo and
+call it restrained, or give every heading its own and call it maximal. Either way it stops looking like every
+other project's rocket-and-sparkles.
+
+It is a skill for coding agents (`SKILL.md`) and a set of small command-line tools. Searching needs nothing
+but Python. **No images are stored here**: every result links to the copy Google hosts, and those images
+belong to Google.
+
+## <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u1f35b/u1f35b_u1f9ec.png" height="28" alt="A magnifying glass over a DNA helix showing tiny curry bowls"> Why the descriptions matter
+
+The two source names rarely tell you what you get:
+
+| picture | source names | what is actually drawn |
+|---|---|---|
+| <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u1f35b/u1f35b_u1f9ec.png" height="72" alt="Magnifying glass over a DNA helix showing curry bowls"> | dna + curry | a magnifying glass over a DNA helix, the lens full of tiny curry bowls |
+| <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u1f373/u1f373_u1fad5.png" height="72" alt="Chef with a fondue pot head"> | fried egg + fondue | a chef whose head is a fondue pot on a flame, holding a pan |
+| <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20240530/u1f4da/u1f4da_u1f4fa.png" height="72" alt="A television held open like a book"> | books + tv | a retro television sitting in an open book, held by two hands |
+
+## <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20250130/u1f50e/u1f50e_u1f41e.png" height="28" alt="A magnifying glass focused on a ladybug"> Use
 
 ```
-python scripts/search.py "cozy coffee laptop"            # search descriptions, tags and names
-python scripts/search.py --tag techy --name robot --md   # filter, print markdown images
+python scripts/search.py "cozy coffee laptop"             # words in the description, names or tags
+python scripts/search.py "sleepy" --group animal          # only combos with an animal in them
+python scripts/search.py --tag techy --name robot --md    # filter, print paste-ready markdown images
 python scripts/brandkit.py "cozy terminal tool" --name my-tool          # logo + section markers
 python scripts/brandkit.py "cozy terminal tool" --level restrained      # a single logo
 python scripts/brandkit.py "cozy terminal tool" --format html           # favicon link
 ```
 
-`--level` is `restrained` (one logo), `balanced` (logo + section markers, default) or `maximal` (logo,
-sections, bullets, callouts). Picks never share a source emoji, so a set reads as a family.
+- **Levels**: `restrained` is one logo, `balanced` (default) adds section markers, `maximal` adds markers for
+  lists and callouts. Picks never share a source emoji, so a set reads as a family.
+- **Mood tags**: cute, spooky, cozy, techy, fancy, funny, sad, angry, love, food, nature, sporty, magic,
+  retro, chill.
+- **Groups** (`--group`): animal, tech, heart, food, symbol. Ties in the ranking go to combos from these
+  groups. There is no flag group, because Emoji Kitchen supports no flag emoji.
 
-Mood tags: cute, spooky, cozy, techy, fancy, funny, sad, angry, love, food, nature, sporty, magic, retro, chill.
+As an agent skill, copy this folder into your agent's skills directory. `SKILL.md` covers when to use it,
+how to choose a level, and the taste rules (one signature set per project, a text label next to every
+emoji, none in code or commit messages).
 
-### As an agent skill
-
-Copy this folder into your agent's skills directory. `SKILL.md` explains when to use it, how to choose a
-level, and taste rules (one signature set per project, text labels next to emoji, none in code or commit
-messages).
-
-## Data format
+## <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20240530/u1f4da/u1f4da_u1f4fa.png" height="28" alt="A television held open like a book"> Data format
 
 `data/index.jsonl.gz`, one JSON object per line:
 
@@ -46,16 +62,13 @@ messages).
 | `n` | source emoji names, e.g. `watch-ginger_root` |
 | `d` | short description of what is drawn |
 | `t` | mood tags from the list above |
+| `c` | priority groups of the two emoji (animal, tech, heart, food, symbol), when any |
 | `u` | explicit URL, only when it differs from the standard pattern |
 
-URL: `https://www.gstatic.com/android/keyboard/emojikitchen/{dt}/u{a}/u{a}_u{b}.png`
+Image URL: `https://www.gstatic.com/android/keyboard/emojikitchen/{dt}/u{a}/u{a}_u{b}.png`
 (codepoint sequences such as `2764-fe0f` become `u2764-ufe0f`).
 
-Descriptions are written by a vision model from the images and checked for shape, not for truth. In a
-hand-labeled sample about 95% of the key objects were named correctly. Look at an image before using it as
-a logo.
-
-## Regenerate the index
+## <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20250130/u2699-ufe0f/u2699-ufe0f_u1f916.png" height="28" alt="A robot face with gears on top and a claw arm"> Regenerate the index
 
 Needs Python 3.10+ and Pillow.
 
@@ -79,24 +92,33 @@ EMOJIKIT_EXTRA_BODY='{"reasoning":{"enabled":false}}'   # provider-specific requ
 
 Nine combos go on one numbered contact sheet and the model answers by tile number; every answer is validated
 and anything malformed is retried, then skipped and picked up on the next run. Output is append-only, so an
-interrupted run resumes. A full run is roughly 16,000 requests and costs about a dollar on a small
-vision model with reasoning turned off.
+interrupted run resumes. Combos whose image does not exist (HTTP 404) are skipped and recorded in
+`work/gone.jsonl`. The shipped index took about 16,300 requests and under a dollar on a small vision model
+with reasoning turned off.
 
-## Review the descriptions by hand
+## <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u2705/u2705_u1f980.png" height="28" alt="A crab on an orange clipboard with a green check mark"> Review the descriptions by hand
 
 ```
-python scripts/review_page.py --serve        # then open http://localhost:8700/
+python scripts/review_page.py --serve             # then open http://localhost:8700/
 python scripts/review_page.py --out work/review   # or write a static copy and open index.html
 ```
 
-A grid of every described combo: the picture, the two source emoji names, the description and the tags, with
+A grid of every described combo: the picture, the two source names, the description and the tags, with
 **right / wrong** buttons and an optional "what it really shows" field. The default order is a seeded random
 shuffle, so the first pages are a fair sample; the header shows how many you have reviewed and the share
-marked wrong. You can also search, filter by tag or review status, and export the verdicts as JSON.
-In `--serve` mode the page reads the captions file on every refresh (so it shows combos as they are
-written) and saves verdicts to `work/verdicts.jsonl`. The server listens on the loopback address only.
+marked wrong. You can also search, filter by tag or review status, and export the verdicts as JSON. In
+`--serve` mode the page reads the captions file on every refresh and saves verdicts to
+`work/verdicts.jsonl`. The server listens on the loopback address only.
 
-Combos whose image Google does not host (HTTP 404) are skipped and listed in `work/gone.jsonl`.
+## <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u1f35b/u1f35b_u1f9ec.png" height="28" alt="A magnifying glass over a DNA helix showing curry bowls"> How accurate it is
+
+Descriptions are written by a vision model from the images and checked for shape, not for truth. The only
+measurement so far is a hand-labeled sample of 54 combos, scored by keyword: about 95% of the key objects
+were named. That is not an audit of the whole index. Some descriptions are wrong in small ways (the chef
+above is holding a frying pan, and the index says "egg inside"). Look at an image before using it as a logo,
+and use the review page's random order to measure a real error rate.
+
+24 combos are left out because Google does not host their image.
 
 ## Tests
 

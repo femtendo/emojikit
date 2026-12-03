@@ -18,6 +18,28 @@ PROMPT = (
 
 TILE = 256
 
+# Priority groups, derived from Google's own emoji categories (no model involved). Flags are not a group:
+# Emoji Kitchen supports no flag emoji.
+GROUPS = ("animal", "tech", "heart", "food", "symbol")
+TECH_SUBCATEGORIES = {"computer", "phone", "light & video", "science", "sound"}
+
+
+def emoji_groups(entry):
+    """Priority groups for one emoji's metadata entry (a dict with category, subcategory, alt)."""
+    cat, sub, alt = entry.get("category", ""), entry.get("subcategory", ""), entry.get("alt", "")
+    found = set()
+    if cat == "animals & nature" and sub.startswith("animal") or sub == "monkey-face":
+        found.add("animal")
+    if cat == "objects" and sub in TECH_SUBCATEGORIES:
+        found.add("tech")
+    if sub == "heart" or "heart" in alt.lower():
+        found.add("heart")
+    if cat == "food & drink":
+        found.add("food")
+    if cat == "symbols":
+        found.add("symbol")
+    return found
+
 
 def codepoint_path(cp):
     """'2764-fe0f' -> 'u2764-ufe0f' (the form used in image URLs)."""

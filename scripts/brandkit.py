@@ -28,13 +28,15 @@ def pick(rows, query, count, tag=None):
     """Best matches first, skipping combos that are mostly lettering (they read badly small) and
     any combo that reuses a source emoji already picked."""
     chosen, used = [], set()
-    for r in search(rows, query, tag=tag, limit=max(count * 60, 300)):
-        if LETTERING.search(r["d"]) or r["a"] in used or r["b"] in used:
-            continue
-        chosen.append(r)
-        used.update((r["a"], r["b"]))
-        if len(chosen) == count:
-            break
+    # First only combos whose description or names match the query; mood-tag-only matches fill any gap.
+    for require_content in (True, False):
+        for r in search(rows, query, tag=tag, limit=max(count * 60, 300), require_content=require_content):
+            if LETTERING.search(r["d"]) or r["a"] in used or r["b"] in used:
+                continue
+            chosen.append(r)
+            used.update((r["a"], r["b"]))
+            if len(chosen) == count:
+                return chosen
     return chosen
 
 

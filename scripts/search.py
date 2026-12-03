@@ -9,9 +9,10 @@ import json
 import os
 import re
 import sys
+import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import display_name, image_url  # noqa: E402
+from common import GROUPS, display_name, image_url  # noqa: E402
 
 DEFAULT_INDEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "index.jsonl.gz")
 
@@ -30,24 +31,32 @@ def url_of(row):
 
 
 def score(row, tokens):
-    """Higher is better; 0 means no query word matched. Rows matching more distinct words rank first."""
+    """(score, matched_content). Rows matching more distinct query words rank first; a word found in the
+    description or the source names counts for more than one that only matches a mood tag. Score 0 = no match."""
     desc, name, tags = words(row["d"]), words(row["n"]), set(row["t"])
-    matched, weight = 0, 0.0
+    matched, weight, content = 0, 0.0, False
     for tok in tokens:
         w = 0.0
-        if tok in tags:
-            w = max(w, 3)
         if tok in desc:
-            w = max(w, 2)
+            w, content = max(w, 3), True
         if tok in name:
-            w = max(w, 1.5)
+            w, content = max(w, 2.5), True
+        if tok in tags:
+            w = max(w, 1)
         if w:
             matched += 1
             weight += w
-    return matched * 10 + weight if matched else 0
+    return (matched * 10 + weight if matched else 0), content
 
 
-def search(rows, query="", tag=None, name=None, limit=10):
+def tiebreak(row):
+    """Among equal scores: combos from more priority groups first, then a stable pseudo-random order
+    (so results do not all come from the lowest codepoints)."""
+    return (-len(row.get("c", [])), zlib.crc32(row["k"].encode()))
+
+
+def search(rows, query="", tag=None, name=None, group=None, limit=10, require_content=False):
+    """require_content: when the query has words, skip rows that only match through a mood tag."""
     tokens = sorted(words(query))
     hits = []
     for r in rows:
@@ -55,10 +64,12 @@ def search(rows, query="", tag=None, name=None, limit=10):
             continue
         if name and name.lower() not in r["n"].lower():
             continue
-        s = score(r, tokens) if tokens else 1
-        if s:
+        if group and group.lower() not in r.get("c", []):
+            continue
+        s, content = score(r, tokens) if tokens else (1, True)
+        if s and (content or not require_content):
             hits.append((s, r))
-    hits.sort(key=lambda h: (-h[0], h[1]["k"]))
+    hits.sort(key=lambda h: (-h[0],) + tiebreak(h[1]))
     return [r for _, r in hits[:limit]]
 
 
@@ -67,15 +78,16 @@ def main():
     ap.add_argument("query", nargs="?", default="")
     ap.add_argument("--tag", help="require this mood tag")
     ap.add_argument("--name", help="require this text in the source emoji names, e.g. cat")
+    ap.add_argument("--group", choices=GROUPS, help="require a combo with an emoji from this group")
     ap.add_argument("--limit", type=int, default=10)
     ap.add_argument("--index", default=DEFAULT_INDEX)
     fmt = ap.add_mutually_exclusive_group()
     fmt.add_argument("--json", action="store_true")
     fmt.add_argument("--md", action="store_true", help="print a ready-to-paste markdown image per result")
     args = ap.parse_args()
-    if not (args.query or args.tag or args.name):
-        ap.error("give a query, --tag or --name")
-    results = search(load_index(args.index), args.query, args.tag, args.name, args.limit)
+    if not (args.query or args.tag or args.name or args.group):
+        ap.error("give a query, --tag, --name or --group")
+    results = search(load_index(args.index), args.query, args.tag, args.name, args.group, args.limit)
     for r in results:
         if args.json:
             print(json.dumps({**r, "url": url_of(r)}, ensure_ascii=False))

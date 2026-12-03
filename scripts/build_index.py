@@ -18,7 +18,7 @@ def merge(catalog, captions):
         if not c:
             missing += 1
             continue
-        row = {k: e[k] for k in ("k", "a", "b", "dt", "n") + (("u",) if "u" in e else ())}
+        row = {k: e[k] for k in ("k", "a", "b", "dt", "n") + tuple(x for x in ("u", "c") if x in e)}
         row["d"], row["t"] = c["d"], c["t"]
         rows.append(row)
     return rows, missing

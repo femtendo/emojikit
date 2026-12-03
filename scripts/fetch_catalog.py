@@ -14,7 +14,7 @@ import sys
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import USER_AGENT, image_url  # noqa: E402
+from common import USER_AGENT, emoji_groups, image_url  # noqa: E402
 
 DEFAULT_SOURCE = "https://raw.githubusercontent.com/xsalazar/emoji-kitchen-backend/main/app/metadata.json"
 
@@ -29,6 +29,7 @@ def load(source):
 
 
 def build_rows(meta):
+    groups = {cp: emoji_groups(e) for cp, e in meta["data"].items()}
     pairs = {}
     for entry in meta["data"].values():
         for variants in entry["combinations"].values():
@@ -40,6 +41,9 @@ def build_rows(meta):
                 if key in pairs:
                     continue
                 row = {"k": key, "a": a, "b": b, "dt": c["date"], "n": c["alt"]}
+                g = sorted(groups.get(a, set()) | groups.get(b, set()))
+                if g:
+                    row["c"] = g
                 if image_url(a, b, c["date"]) != c["gStaticUrl"]:
                     row["u"] = c["gStaticUrl"]
                 pairs[key] = row

@@ -16,6 +16,11 @@ import gzip
 import json
 import os
 import re
+import sys
+
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import name_expression  # noqa: E402
 
 
 def merge(catalog, captions):
@@ -27,7 +32,7 @@ def merge(catalog, captions):
             missing += 1
             continue
         row = {k: e[k] for k in ("k", "a", "b", "dt", "n") + tuple(x for x in ("u", "c") if x in e)}
-        row["d"], row["t"] = c["d"], c["t"]
+        row["d"], row["t"] = name_expression(e["n"], c["d"]), c["t"]
         rows.append(row)
     return rows, missing
 

@@ -19,6 +19,27 @@ PROMPT = (
     'JSON only: [{{"n":1,"d":"<=12 words, concrete","t":[3 of: ' + ",".join(TAGS) + "]}}]"
 )
 
+# Post-processing, no model involved. For these expression emoji a generic "sad face" or "scared face" in the
+# description is replaced by the emoji's own name ("a sad face on the blade" -> "a confused face on the blade").
+# A 30-combo check by hand found all 30 right.
+EXPRESSIONS = ("anguished", "fearful", "confused", "unamused")
+GENERIC_EXPRESSION = re.compile(r"\b(sad|scared|worried|upset|unhappy|shocked)\b(?= (?:facial )?(?:faces?|expressions?)\b)", re.I)
+
+
+def name_expression(names, desc):
+    """Names like 'shovel-confused'. Returns desc unchanged unless exactly one source is an expression
+    emoji whose name the description lacks and a generic expression word can be swapped for it."""
+    found = [p for p in names.split("-") if p in EXPRESSIONS]
+    if len(found) != 1 or found[0] in desc.lower():
+        return desc
+    m = GENERIC_EXPRESSION.search(desc)
+    if not m:
+        return desc
+    word = found[0].capitalize() if m.group(0)[0].isupper() else found[0]
+    new = desc[:m.start()] + word + desc[m.end():]
+    return re.sub(r"\b([Aa]) (?=[aeiou])", lambda x: x.group(1) + "n ", new)
+
+
 # Emoji whose merged picture is not what the name suggests. Added to the hint of any tile that uses them.
 NOTES = {
     "mirror_ball": "a disco dancer in a suit whose head is the other emoji (the mirror ball itself is not drawn)",

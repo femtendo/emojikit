@@ -456,3 +456,21 @@ def test_review_server_saves_marks_to_a_file_and_returns_the_latest(tmp_path):
         assert len(save.read_text(encoding="utf-8").splitlines()) == 3
     finally:
         httpd.shutdown()
+
+
+def test_name_expression_swaps_a_generic_word_for_the_emoji_name():
+    f = common.name_expression
+    assert f("shovel-confused", "Blue shovel with a sad face on the blade.") == "Blue shovel with a confused face on the blade."
+    assert f("drum-unamused", "Drum with a sad face.") == "Drum with an unamused face."
+    assert f("cat-anguished", "Cat with anguished face.") == "Cat with anguished face."            # already named
+    assert f("shovel-hushed", "Blue shovel with a sad face.") == "Blue shovel with a sad face."     # not a listed expression
+    assert f("anguished-confused", "A sad face.") == "A sad face."                                    # two expressions: ambiguous
+    assert f("cup-fearful", "Cup with sad tapioca pearls.") == "Cup with sad tapioca pearls."         # only swaps face/expression wording
+    assert f("cup-fearful", "Cup with a scared facial expression.") == "Cup with a fearful facial expression."
+    assert f("fearful-cup", "Scared face inside a cup.") == "Fearful face inside a cup."  # keeps a capital at the start
+
+
+def test_merge_applies_the_expression_rule():
+    rows, _ = build_index.merge([{"k": "k", "a": "1", "b": "2", "dt": "20240101", "n": "tooth-confused"}],
+                                {"k": {"d": "White tooth with sad face.", "t": ["cute"]}})
+    assert rows[0]["d"] == "White tooth with confused face."

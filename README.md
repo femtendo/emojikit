@@ -146,7 +146,9 @@ were named. That is not an audit of the whole index. A further 193 combos have b
 they overstate the error rate. The usual miss was a face emoji described as just "a sad face" or "a smiling
 ball", so an alternative prompt that asks for exact expressions was tried on about 9,450 combos. A 30-combo check by
 hand preferred the original text in most cases (it repeated emoji names and added details that are not drawn),
-so the original descriptions stay. Look at an image before using it as a logo, and use the review page's random order to measure a real
+so the original descriptions stay. One narrow, rule-based fix is applied by `build_index.py`: for combos with an
+anguished, fearful, confused or unamused emoji, a generic "sad face" or "scared face" becomes that expression
+(about 550 descriptions; all 30 checked by hand were right). Look at an image before using it as a logo, and use the review page's random order to measure a real
 error rate.
 
 24 combos are left out because Google does not host their image.

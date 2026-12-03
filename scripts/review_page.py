@@ -22,17 +22,18 @@ TEMPLATE = os.path.join(HERE, "review.html")
 
 
 def build_rows(catalog, captions):
-    """Compact rows [k, a, b, dt, n, description, tags, explicit url or "", groups, risk flags] for combos
+    """Compact rows [k, a, b, dt, n, description, tags, explicit url or "", groups, risk flags, risk score] for combos
     that have a caption. Flags come from risk.py; "cat:" flags mean the tags or category look off."""
     dup = risk.duplicate_counts(c["d"] for c in captions.values())
+    sigs = risk.signatures((e["n"], captions[e["k"]]["d"]) for e in catalog if e["k"] in captions)
     rows = []
     for e in catalog:
         c = captions.get(e["k"])
         if not c:
             continue
         groups = e.get("c", [])
-        rows.append([e["k"], e["a"], e["b"], e["dt"], e["n"], c["d"], c["t"], e.get("u", ""), groups,
-                     risk.flags(e["n"], c["d"], c["t"], groups, dup[c["d"].lower().strip(" .")])])
+        fl = risk.flags(e["n"], c["d"], c["t"], groups, dup[c["d"].lower().strip(" .")], sigs)
+        rows.append([e["k"], e["a"], e["b"], e["dt"], e["n"], c["d"], c["t"], e.get("u", ""), groups, fl, risk.score(fl)])
     return rows
 
 

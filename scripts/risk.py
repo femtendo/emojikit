@@ -51,7 +51,17 @@ TAG_RULES = {"food": ("food", FOOD), "techy": ("tech", TECH), "love": ("heart", 
              "nature": ("animal", NATURE), "spooky": (None, SPOOKY), "sporty": (None, SPORTY), "magic": (None, MAGIC)}
 
 MAX_WORDS = 16
-DUPLICATE_AT = 4
+DUPLICATE_AT = 3
+# How much each plain flag says "check this one". Set from hand review: among 133 reviewed combos about 11%
+# were wrong overall, but ~40% of those with a copied description and ~28% of those missing a source emoji.
+# Vague, hedged and long descriptions were wrong about as often as the average, so they only add a little.
+WEIGHTS = {"duplicate": 4, "unrelated": 4, "missing": 3, "hedged": 1, "long": 1, "vague": 1}
+HIGH_AT = 3
+
+
+def score(flag_codes):
+    """Review priority of one combo: the summed weights of its plain flags (category flags don't count)."""
+    return sum(WEIGHTS.get(f, 0) for f in flag_codes)
 
 
 def stem(w):
@@ -73,7 +83,38 @@ def sides(names):
     return [words(p.replace("_", " ")) for p in names.split("-")]
 
 
-def flags(names, desc, tags, groups=(), duplicates=0):
+STOP = {"a", "an", "the", "with", "of", "and", "on", "in", "its", "to", "at", "by", "for", "from", "into", "as"}
+
+
+def signatures(pairs, share=0.35, min_combos=8, max_global=0.08):
+    """What each source emoji usually looks like in the descriptions, learned from the data itself.
+    pairs: (names, description). Returns {source name: words used in at least `share` of its combos}.
+    This bridges short codes to the words a describer uses (hankey -> poop, joy -> laughing)."""
+    seen, docs, glob = Counter(), {}, Counter()
+    pairs = list(pairs)
+    for names, desc in pairs:
+        dw = words(desc) - {stem(w) for w in STOP}
+        glob.update(dw)
+        for part in set(names.split("-")):
+            seen[part] += 1
+            docs.setdefault(part, Counter()).update(dw)
+    total = max(1, len(pairs))
+    return {part: {w for w, c in cnt.items() if c / seen[part] >= share and glob[w] / total <= max_global}
+            for part, cnt in docs.items() if seen[part] >= min_combos}
+
+
+def missing_sources(names, dw, sigs):
+    """Source emoji (by name) that the description does not seem to show: none of its usual words and
+    none of its name words appear. Sources with no learned signature are skipped."""
+    out = []
+    for part in names.split("-"):
+        sig = sigs.get(part)
+        if sig and not (sig & dw) and not overlap(words(part.replace("_", " ")), dw):
+            out.append(part)
+    return out
+
+
+def flags(names, desc, tags, groups=(), duplicates=0, sigs=None):
     """Codes for one combo. `duplicates` = how many combos share this exact description."""
     out = []
     dw = words(desc)
@@ -84,7 +125,11 @@ def flags(names, desc, tags, groups=(), duplicates=0):
         out.append("hedged")
     if duplicates >= DUPLICATE_AT:
         out.append("duplicate")
-    if not any(overlap(s, dw) for s in sides(names)):
+    if sigs is not None:
+        gone = missing_sources(names, dw, sigs)
+        if gone:
+            out.append("unrelated" if len(gone) == len(set(names.split("-"))) else "missing")
+    elif not any(overlap(s, dw) for s in sides(names)):
         out.append("unrelated")  # shares no word with either source emoji's name
     evidence = dw | words(names.replace("-", " ").replace("_", " "))
     for tag in tags[:1]:  # only the first tag: the rest are often filler to reach three

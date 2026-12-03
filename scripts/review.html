@@ -93,14 +93,16 @@ const WHY = {
   vague: "description is vague, very short, or names the emoji instead of what is drawn",
   long: "description is much longer than asked for",
   hedged: "description hedges (maybe, appears, possibly)",
-  duplicate: "the exact same description is used on 4+ combos",
-  unrelated: "description shares no word with either source emoji name",
+  duplicate: "the exact same description is used on 3+ combos (about 40% of these were wrong in hand review)",
+  unrelated: "description shows neither source emoji",
+  missing: "description does not seem to show one of the two source emoji (about 28% wrong in hand review)",
 };
 const TABS = {
   all: ["all", "Every described combo.", r => true],
-  high: ["high risk", "The description itself looks unreliable: vague, hedged, too long, copied onto several combos, or unrelated to both source emoji. Checking these first finds the most errors per minute.", r => r[9].some(f => !f.startsWith("cat:"))],
+  high: ["high risk", "The description looks unreliable: copied onto several combos, or it seems to leave out one of the two source emoji. Weighted from hand-review results; riskiest first.", r => r[10] >= HIGH_AT],
   cat: ["category mismatch", "The first mood tag claims a category (food, techy, love, nature, spooky, sporty, magic) that neither the description, the source names nor the emoji's own category supports. The description may be right and the tag wrong; mark ✗ only if the description is wrong.", r => r[9].some(f => f.startsWith("cat:"))],
 };
+const HIGH_AT = 3;  // risk score from scripts/risk.py; vague-only descriptions score 1 and stay out
 let tab = "all";
 const LS = "emojikit.verdicts";
 
@@ -145,7 +147,7 @@ function apply(resetPage = true) {
     }
     return true;
   });
-  if ($("order").value === "risk") view = view.map(r => [-r[9].length, hash(r[0], seed), r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+  if ($("order").value === "risk") view = view.map(r => [-r[10], hash(r[0], seed), r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
   else if ($("order").value === "random") view = view.map(r => [hash(r[0], seed), r]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   if (resetPage) page = 0;
   render();
@@ -203,7 +205,7 @@ function drawTabs() {
 let queue = [], qi = 0;
 function soloStart() {
   const seed = +$("seed").value || 0;  // always the high-risk list, riskiest first, whatever tab is open
-  queue = rows.filter(r => TABS.high[2](r) && !verdicts[r[0]]).map(r => [-r[9].length, hash(r[0], seed), r])
+  queue = rows.filter(r => TABS.high[2](r) && !verdicts[r[0]]).map(r => [-r[10], hash(r[0], seed), r])
     .sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]); qi = 0; $("solo").hidden = false; soloShow();
 }
 function soloShow() {

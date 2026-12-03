@@ -307,7 +307,7 @@ def test_review_rows_only_for_captioned_combos_and_keep_explicit_url():
     rows = review_page.build_rows(cat, {"k0": {"d": "x", "t": ["cute"]}, "k2": {"d": "z", "t": []}})
     assert [r[0] for r in rows] == ["k0", "k2"]
     assert rows[0][:7] == ["k0", "1f600", "1f431", "20240101", "face-cat0", "x", ["cute"]]
-    assert rows[0][7] == "" and rows[0][8] == [] and "vague" in rows[0][9]  # one-word description is flagged
+    assert rows[0][7] == "" and rows[0][8] == [] and "vague" in rows[0][9] and rows[0][10] == 1  # one-word description: flagged, low score
     assert rows[1][7] == "https://example.invalid/z.png"
 
 
@@ -349,3 +349,13 @@ def test_risk_flags_separate_unreliable_text_from_category_mismatch():
     assert "cat:food" not in risk.flags("cat-pizza", "Cat on a pizza.", ["food"], ["animal", "food"])
     assert "cat:food" not in risk.flags("cat-heart", "Cat eating a cookie.", ["food"])  # description vouches
     assert "cat:food" not in risk.flags("cat-heart", "Orange cat holding a red heart.", ["cute", "food"])  # only first tag counts
+
+
+def test_risk_score_weights_and_learned_signatures():
+    import risk
+    assert risk.score(["vague", "cat:food"]) == 1 and risk.score(["duplicate", "missing"]) == 7
+    pairs = [("hankey-mountain", f"Poop climbing rock {i}") for i in range(10)]
+    sigs = risk.signatures(pairs, max_global=1)
+    assert "poop" in sigs["hankey"]
+    assert risk.missing_sources("hankey-mountain", risk.words("A tall cliff"), sigs)[0] == "hankey"
+    assert risk.missing_sources("hankey-mountain", risk.words("Poop on a cliff"), sigs) == []

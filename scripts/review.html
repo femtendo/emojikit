@@ -195,19 +195,21 @@ function drawTabs() {
     b.onclick = () => { tab = id; if (id !== "all") $("order").value = "risk"; else if ($("order").value === "risk") $("order").value = "random"; drawTabs(); apply(); };
     box.append(b);
   }
-  const go = document.createElement("button"); go.className = "go"; go.textContent = "▶ review one by one";
-  go.title = "one combo at a time with big right / wrong buttons, for the current tab and filters"; go.onclick = soloStart; box.append(go);
+  const go = document.createElement("button"); go.className = "go"; go.textContent = "▶ review high risk one by one";
+  go.title = "one high-risk combo at a time with big right / wrong buttons, riskiest first"; go.onclick = soloStart; box.append(go);
   $("tabnote").textContent = TABS[tab][1];
 }
 
 let queue = [], qi = 0;
 function soloStart() {
-  queue = view.filter(r => !verdicts[r[0]]); qi = 0; $("solo").hidden = false; soloShow();
+  const seed = +$("seed").value || 0;  // always the high-risk list, riskiest first, whatever tab is open
+  queue = rows.filter(r => TABS.high[2](r) && !verdicts[r[0]]).map(r => [-r[9].length, hash(r[0], seed), r])
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]); qi = 0; $("solo").hidden = false; soloShow();
 }
 function soloShow() {
-  if (qi >= queue.length) { $("sn").textContent = "all done in this list"; $("si").removeAttribute("src"); ["snm", "sd", "st", "sw"].forEach(i => $(i).textContent = ""); $("sfix").hidden = true; return; }
+  if (qi >= queue.length) { $("sn").textContent = "all high-risk combos reviewed"; $("si").removeAttribute("src"); ["snm", "sd", "st", "sw"].forEach(i => $(i).textContent = ""); $("sfix").hidden = true; return; }
   const r = queue[qi];
-  $("sn").textContent = `${qi + 1} of ${queue.length} not yet reviewed`;
+  $("sn").textContent = `${qi + 1} of ${queue.length} high-risk combos not yet reviewed`;
   $("si").src = imgUrl(r); $("si").alt = r[5];
   $("snm").textContent = names(r[4]); $("sd").textContent = r[5]; $("st").textContent = r[6].join(" · ");
   $("sw").replaceChildren(...r[9].map(f => { const sp = document.createElement("span"); const c = f.startsWith("cat:"); sp.className = c ? "c" : ""; sp.textContent = c ? "tag: " + f.slice(4) : f; sp.title = c ? "" : WHY[f] || f; return sp; }));

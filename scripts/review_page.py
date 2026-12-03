@@ -2,6 +2,7 @@
 description, right/wrong buttons, a risk-ordered "high risk" list, and favourites.
 
 usage: python scripts/review_page.py [--index data/index.jsonl.gz] [--out review] [--alt "second look=path.jsonl" ...]
+                                      [--only keys.txt]
 Then open review/index.html in a browser. Nothing is sent anywhere: marks are kept in the browser, and
 "export reviews" downloads them as lines for data/reviews.jsonl, and "export collections" downloads
 groupings (a tag and the combos in it) as lines for data/collections.jsonl (see CONTRIBUTING.md).
@@ -54,11 +55,17 @@ def build_rows(index_rows, alts=()):
 
 
 def write_static(args):
+    only = getattr(args, "only", None)
     alts = []
     for spec in getattr(args, "alt", []):
         label, _, path = spec.partition("=")
         alts.append((label, read_alt(path)))
-    rows = build_rows(load_index(args.index), alts)
+    index = load_index(args.index)
+    if only:
+        with open(only, encoding="utf-8") as f:
+            wanted = {line.strip() for line in f if line.strip()}
+        index = [r for r in index if r["k"] in wanted]
+    rows = build_rows(index, alts)
     os.makedirs(args.out, exist_ok=True)
     with open(TEMPLATE, encoding="utf-8") as f:
         html = f.read()
@@ -73,6 +80,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--index", default=DEFAULT_INDEX)
     ap.add_argument("--out", default="review")
+    ap.add_argument("--only", metavar="FILE", help="only these combos: a text file with one key per line")
     ap.add_argument("--alt", action="append", default=[], metavar="LABEL=PATH", help="another description to show and adopt")
     write_static(ap.parse_args())
 

@@ -412,3 +412,26 @@ def test_search_finds_community_tags_by_word_and_by_tag_filter():
     assert [r["k"] for r in search.search(rows, "coffee")] == ["1"]
     assert [r["k"] for r in search.search(rows, tag="coffee-shop")] == ["1"]
     assert [r["k"] for r in search.search(rows, tag="cute")] == ["1", "2"] or len(search.search(rows, tag="cute")) == 2
+
+
+def test_hints_carry_notes_only_for_listed_emoji():
+    plain = common.build_hints([{"n": "cat-heart"}])
+    noted = common.build_hints([{"n": "mirror_ball-camera"}, {"n": "cat-heart"}])
+    assert plain == "1=cat + heart" and "[mirror ball = a disco dancer" in noted and noted.endswith("2=cat + heart")
+
+
+def test_prompt_asks_for_exact_expressions_and_both_emoji():
+    assert "exact expression" in common.PROMPT and "Both listed emoji" in common.PROMPT and "{hints}" in common.PROMPT
+
+
+def test_review_page_can_be_limited_to_listed_keys(tmp_path):
+    import argparse
+    import gzip
+    import review_page
+    path, keys = tmp_path / "i.jsonl.gz", tmp_path / "k.txt"
+    with gzip.open(path, "wt", encoding="utf-8") as f:
+        f.writelines(json.dumps(r) + chr(10) for r in index_rows(3))
+    keys.write_text("k1" + chr(10), encoding="utf-8")
+    review_page.write_static(argparse.Namespace(index=str(path), out=str(tmp_path / "o"), only=str(keys)))
+    data = (tmp_path / "o" / "data.js").read_text(encoding="utf-8")
+    assert '"k1"' in data and '"k0"' not in data and '"k2"' not in data

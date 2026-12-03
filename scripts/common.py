@@ -10,11 +10,19 @@ URL_BASE = "https://www.gstatic.com/android/keyboard/emojikitchen"
 TAGS = ("cute", "spooky", "cozy", "techy", "fancy", "funny", "sad", "angry",
         "love", "food", "nature", "sporty", "magic", "retro", "chill")
 
+# Tuned on hand-reviewed errors: the usual miss was a face emoji described as just "a sad face" or "a smiling
+# ball", so the prompt asks for the exact expression and for both emoji to be named.
 PROMPT = (
     "Each numbered tile is ONE image made by merging two emoji. The two emoji per tile: {hints}. "
-    "Describe what is actually drawn and how the two combine. "
-    'JSON only: [{{"n":1,"d":"<=12 words, concrete","t":[3 of: ' + ",".join(TAGS) + "]}}]"
+    "Describe what is actually drawn and how the two combine. Both listed emoji must show up in your words: "
+    "name a face by its exact expression (anguished, unamused, sneezing, relieved...), never just 'sad face' or 'smiling ball'. "
+    'JSON only: [{{"n":1,"d":"<=14 words, concrete","t":[3 of: ' + ",".join(TAGS) + "]}}]"
 )
+
+# Emoji whose merged picture is not what the name suggests. Added to the hint of any tile that uses them.
+NOTES = {
+    "mirror_ball": "a disco dancer in a suit whose head is the other emoji (the mirror ball itself is not drawn)",
+}
 
 TILE = 256
 
@@ -72,7 +80,14 @@ def http_get(url, timeout=30, tries=4):
 
 
 def build_hints(entries):
-    return "; ".join(f"{i}={display_name(e['n'])}" for i, e in enumerate(entries, 1))
+    out = []
+    for i, e in enumerate(entries, 1):
+        hint = f"{i}={display_name(e['n'])}"
+        for part in e["n"].split("-"):
+            if part in NOTES:
+                hint += f" [{part.replace('_', ' ')} = {NOTES[part]}]"
+        out.append(hint)
+    return "; ".join(out)
 
 
 def make_sheet(images):

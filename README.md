@@ -109,7 +109,9 @@ EMOJIKIT_MAX_USD=5                   # stops before spending more than this
 EMOJIKIT_EXTRA_BODY='{"reasoning":{"enabled":false}}'   # provider-specific request fields
 ```
 
-Nine combos go on one numbered contact sheet and the model answers by tile number; every answer is validated
+Emoji whose merged picture differs from their name (for example the mirror ball, which becomes a disco dancer
+wearing the other emoji as a head) get a note in `NOTES` in `scripts/common.py`, added to the prompt. Nine
+combos go on one numbered contact sheet and the model answers by tile number; every answer is validated
 and anything malformed is retried, then skipped and picked up on the next run. Output is append-only, so an
 interrupted run resumes. Combos whose image does not exist (HTTP 404) are skipped and recorded in
 `work/gone.jsonl`. The shipped index took about 16,300 requests and under a dollar on a small vision model
@@ -141,8 +143,9 @@ Descriptions are written by a vision model from the images and checked for shape
 measurement exists: a hand-labeled sample of 54 combos, scored by keyword, where about 95% of the key objects
 were named. That is not an audit of the whole index. A further 163 combos have been checked by hand
 (`data/reviews.jsonl`): 134 were right and 29 corrected. Those were picked from the likeliest-wrong list, so
-they overstate the error rate. The usual miss is a face emoji described as just "a sad face" or "a smiling
-ball". Look at an image before using it as a logo, and use the review page's random order to measure a real
+they overstate the error rate. The usual miss was a face emoji described as just "a sad face" or "a smiling
+ball", so about 9,450 descriptions that left out one of the two emoji were regenerated with a prompt that asks
+for the exact expression and names both emoji (not individually checked; a 30-combo spot check is the only look so far). Look at an image before using it as a logo, and use the review page's random order to measure a real
 error rate.
 
 24 combos are left out because Google does not host their image.

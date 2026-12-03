@@ -144,7 +144,7 @@ measurement exists: a hand-labeled sample of 54 combos, scored by keyword, where
 were named. That is not an audit of the whole index. A further 163 combos have been checked by hand
 (`data/reviews.jsonl`): 134 were right and 29 corrected. Those were picked from the likeliest-wrong list, so
 they overstate the error rate. The usual miss was a face emoji described as just "a sad face" or "a smiling
-ball", so about 9,450 descriptions that left out one of the two emoji were regenerated with a prompt that asks
+ball", so about 9,450 descriptions that left out one of the two emoji were rewritten using a prompt that asks
 for the exact expression and names both emoji (not individually checked; a 30-combo spot check is the only look so far). Look at an image before using it as a logo, and use the review page's random order to measure a real
 error rate.
 

@@ -141,11 +141,12 @@ model text, and it survives regenerating the index.
 
 Descriptions are written by a vision model from the images and checked for shape, not for truth. One
 measurement exists: a hand-labeled sample of 54 combos, scored by keyword, where about 95% of the key objects
-were named. That is not an audit of the whole index. A further 163 combos have been checked by hand
-(`data/reviews.jsonl`): 134 were right and 29 corrected. Those were picked from the likeliest-wrong list, so
+were named. That is not an audit of the whole index. A further 193 combos have been checked by hand
+(`data/reviews.jsonl`): 134 were right as written and 59 have a hand-written or hand-approved description. Those were picked from the likeliest-wrong list, so
 they overstate the error rate. The usual miss was a face emoji described as just "a sad face" or "a smiling
-ball", so about 9,450 descriptions that left out one of the two emoji were rewritten using a prompt that asks
-for the exact expression and names both emoji (not individually checked; a 30-combo spot check is the only look so far). Look at an image before using it as a logo, and use the review page's random order to measure a real
+ball", so an alternative prompt that asks for exact expressions was tried on about 9,450 combos. A 30-combo check by
+hand preferred the original text in most cases (it repeated emoji names and added details that are not drawn),
+so the original descriptions stay. Look at an image before using it as a logo, and use the review page's random order to measure a real
 error rate.
 
 24 combos are left out because Google does not host their image.

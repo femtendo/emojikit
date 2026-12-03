@@ -420,8 +420,8 @@ def test_hints_carry_notes_only_for_listed_emoji():
     assert plain == "1=cat + heart" and "[mirror ball = a disco dancer" in noted and noted.endswith("2=cat + heart")
 
 
-def test_prompt_asks_for_exact_expressions_and_both_emoji():
-    assert "exact expression" in common.PROMPT and "Both listed emoji" in common.PROMPT and "{hints}" in common.PROMPT
+def test_prompt_describes_what_is_drawn_and_takes_hints():
+    assert "what is actually drawn" in common.PROMPT and "{hints}" in common.PROMPT
 
 
 def test_review_page_can_be_limited_to_listed_keys(tmp_path):

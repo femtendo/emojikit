@@ -10,13 +10,13 @@ URL_BASE = "https://www.gstatic.com/android/keyboard/emojikitchen"
 TAGS = ("cute", "spooky", "cozy", "techy", "fancy", "funny", "sad", "angry",
         "love", "food", "nature", "sporty", "magic", "retro", "chill")
 
-# Tuned on hand-reviewed errors: the usual miss was a face emoji described as just "a sad face" or "a smiling
-# ball", so the prompt asks for the exact expression and for both emoji to be named.
+# An alternative that asks for the exact face expression and for both emoji to be named was tried on about
+# 9,450 combos and rejected: in a 30-combo check 12 needed fixes, and most put the original text back. It
+# repeated emoji names and added details that are not drawn.
 PROMPT = (
     "Each numbered tile is ONE image made by merging two emoji. The two emoji per tile: {hints}. "
-    "Describe what is actually drawn and how the two combine. Both listed emoji must show up in your words: "
-    "name a face by its exact expression (anguished, unamused, sneezing, relieved...), never just 'sad face' or 'smiling ball'. "
-    'JSON only: [{{"n":1,"d":"<=14 words, concrete","t":[3 of: ' + ",".join(TAGS) + "]}}]"
+    "Describe what is actually drawn and how the two combine. "
+    'JSON only: [{{"n":1,"d":"<=12 words, concrete","t":[3 of: ' + ",".join(TAGS) + "]}}]"
 )
 
 # Emoji whose merged picture is not what the name suggests. Added to the hint of any tile that uses them.

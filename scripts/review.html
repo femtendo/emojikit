@@ -31,6 +31,18 @@
   .why { display: flex; flex-wrap: wrap; gap: 4px; }
   .why span { font-size: 11px; padding: 1px 6px; border-radius: 10px; background: #e8a33a33; border: 1px solid #e8a33a88; }
   .why span.c { background: #4a8fe733; border-color: #4a8fe788; }
+  .tabs .go { margin-left: auto; background: var(--ok); color: #fff; border-radius: 8px; border: 0; font-weight: 600; }
+  #solo { position: fixed; inset: 0; z-index: 20; background: Canvas; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 16px; overflow: auto; }
+  #solo[hidden] { display: none; }
+  #solo .top { width: min(560px, 100%); display: flex; justify-content: space-between; align-items: center; color: var(--mute); }
+  #solo .top button, #solo .nav button { font: inherit; padding: 4px 10px; cursor: pointer; }
+  #solo img { width: min(560px, 100%); max-height: 52vh; aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: 10px; border: 1px solid var(--line); }
+  #solo .names { font-size: 14px; } #solo .desc { font-size: 20px; text-align: center; max-width: 560px; }
+  #solo .big { display: flex; gap: 12px; width: min(560px, 100%); }
+  #solo .big button { flex: 1; font: inherit; font-size: 20px; padding: 14px; cursor: pointer; border: 0; border-radius: 10px; color: #fff; }
+  #solo .big .no { background: var(--bad); } #solo .big .yes { background: var(--ok); }
+  #solo .nav { color: var(--mute); font-size: 12px; display: flex; gap: 10px; align-items: center; }
+  #solo input { width: min(560px, 100%); box-sizing: border-box; font: inherit; padding: 6px; }
   #msg { padding: 40px; text-align: center; color: var(--mute); }
 </style>
 <header>
@@ -53,6 +65,17 @@
 <div id="tabnote"></div>
 <div id="msg">loading…</div>
 <main id="grid"></main>
+<div id="solo" hidden>
+  <div class="top"><span id="sn"></span><button id="sx">close (Esc)</button></div>
+  <img id="si" alt="">
+  <div class="names" id="snm"></div>
+  <div class="desc" id="sd"></div>
+  <div class="tags" id="st"></div>
+  <div class="why" id="sw"></div>
+  <input id="sfix" placeholder="what it really shows (optional, then press wrong)">
+  <div class="big"><button class="no" id="sno">✗ wrong</button><button class="yes" id="syes">✓ right</button></div>
+  <div class="nav"><button id="sback">&larr; back</button><button id="sskip">skip</button><span>keys: Y = right, N = wrong, S = skip, B = back</span></div>
+</div>
 <nav>
   <button id="prev">&larr; prev</button>
   <span id="where"></span>
@@ -172,8 +195,40 @@ function drawTabs() {
     b.onclick = () => { tab = id; if (id !== "all") $("order").value = "risk"; else if ($("order").value === "risk") $("order").value = "random"; drawTabs(); apply(); };
     box.append(b);
   }
+  const go = document.createElement("button"); go.className = "go"; go.textContent = "▶ review one by one";
+  go.title = "one combo at a time with big right / wrong buttons, for the current tab and filters"; go.onclick = soloStart; box.append(go);
   $("tabnote").textContent = TABS[tab][1];
 }
+
+let queue = [], qi = 0;
+function soloStart() {
+  queue = view.filter(r => !verdicts[r[0]]); qi = 0; $("solo").hidden = false; soloShow();
+}
+function soloShow() {
+  if (qi >= queue.length) { $("sn").textContent = "all done in this list"; $("si").removeAttribute("src"); ["snm", "sd", "st", "sw"].forEach(i => $(i).textContent = ""); $("sfix").hidden = true; return; }
+  const r = queue[qi];
+  $("sn").textContent = `${qi + 1} of ${queue.length} not yet reviewed`;
+  $("si").src = imgUrl(r); $("si").alt = r[5];
+  $("snm").textContent = names(r[4]); $("sd").textContent = r[5]; $("st").textContent = r[6].join(" · ");
+  $("sw").replaceChildren(...r[9].map(f => { const sp = document.createElement("span"); const c = f.startsWith("cat:"); sp.className = c ? "c" : ""; sp.textContent = c ? "tag: " + f.slice(4) : f; sp.title = c ? "" : WHY[f] || f; return sp; }));
+  $("sfix").hidden = false; $("sfix").value = verdicts[r[0]]?.d || "";
+  const nx = queue[qi + 1]; if (nx) new Image().src = imgUrl(nx);
+}
+function soloAnswer(s) {
+  if (qi >= queue.length) return;
+  save(queue[qi][0], s, s === "bad" ? $("sfix").value : ""); qi++; soloShow(); stats();
+}
+function soloClose() { $("solo").hidden = true; apply(false); }
+$("syes").onclick = () => soloAnswer("ok"); $("sno").onclick = () => soloAnswer("bad");
+$("sskip").onclick = () => { if (qi < queue.length) { qi++; soloShow(); } };
+$("sback").onclick = () => { if (qi > 0) { qi--; soloShow(); } };
+$("sx").onclick = soloClose;
+addEventListener("keydown", e => {
+  if ($("solo").hidden || e.target.tagName === "INPUT" || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === "y") soloAnswer("ok"); else if (k === "n") soloAnswer("bad");
+  else if (k === "s") $("sskip").click(); else if (k === "b") $("sback").click(); else if (k === "escape") soloClose();
+});
 
 function render() {
   const size = +$("size").value, pages = Math.max(1, Math.ceil(view.length / size));

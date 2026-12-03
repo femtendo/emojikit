@@ -1,0 +1,161 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>emojikit review</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --ok: #2e9e5b; --bad: #d4453b; --mute: #888; }
+  body { font: 14px system-ui, sans-serif; margin: 0; }
+  header { position: sticky; top: 0; z-index: 5; background: Canvas; border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  header input, header select, header button { font: inherit; padding: 5px 8px; }
+  header input[type=search] { width: 220px; }
+  .stats { color: var(--mute); margin-left: auto; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; padding: 16px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .card.ok { border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); }
+  .card.bad { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
+  .card img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: 6px; }
+  .names { font-size: 12px; color: var(--mute); word-break: break-word; }
+  .desc { font-size: 14px; min-height: 2.6em; }
+  .tags { font-size: 12px; color: var(--mute); }
+  .actions { display: flex; gap: 6px; margin-top: auto; }
+  .actions button { flex: 1; font: inherit; cursor: pointer; padding: 4px; }
+  .card.ok .yes { background: var(--ok); color: #fff; }
+  .card.bad .no { background: var(--bad); color: #fff; }
+  .fix { width: 100%; box-sizing: border-box; font: inherit; }
+  nav { display: flex; gap: 10px; justify-content: center; align-items: center; padding: 8px 16px 28px; }
+  nav button { font: inherit; padding: 5px 12px; }
+  #msg { padding: 40px; text-align: center; color: var(--mute); }
+</style>
+<header>
+  <input id="q" type="search" placeholder="search description, names, tags">
+  <select id="tag"><option value="">any tag</option></select>
+  <select id="status">
+    <option value="">all</option><option value="todo">not reviewed</option>
+    <option value="ok">marked right</option><option value="bad">marked wrong</option>
+  </select>
+  <select id="order">
+    <option value="random">random order (fair sample)</option><option value="key">catalog order</option>
+  </select>
+  <label>seed <input id="seed" type="number" value="1" style="width:64px"></label>
+  <select id="size"><option>24</option><option selected>48</option><option>96</option></select>
+  <button id="refresh" title="load newly written captions">refresh data</button>
+  <button id="export">export verdicts</button>
+  <span class="stats" id="stats"></span>
+</header>
+<div id="msg">loading…</div>
+<main id="grid"></main>
+<nav>
+  <button id="prev">&larr; prev</button>
+  <span id="where"></span>
+  <button id="next">next &rarr;</button>
+  <label>go to page <input id="jump" type="number" min="1" style="width:70px"></label>
+</nav>
+<script>
+const URL_BASE = "https://www.gstatic.com/android/keyboard/emojikitchen";
+const cp = c => "u" + c.split("-").join("-u");
+const imgUrl = r => r[7] || `${URL_BASE}/${r[3]}/${cp(r[1])}/${cp(r[1])}_${cp(r[2])}.png`;
+const names = n => n.replaceAll("_", " ").replaceAll("-", " + ");
+const $ = id => document.getElementById(id);
+const served = location.protocol.startsWith("http");
+const LS = "emojikit.verdicts";
+
+let rows = [], view = [], page = 0, verdicts = {};
+try { verdicts = JSON.parse(localStorage.getItem(LS) || "{}"); } catch (e) { verdicts = {}; }
+
+function hash(s, seed) { // small deterministic string hash, so "random" order is repeatable per seed
+  let h = 2166136261 ^ seed;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+async function loadData() {
+  if (served) {
+    rows = await (await fetch("/data.json", { cache: "no-store" })).json();
+    try { Object.assign(verdicts, await (await fetch("/verdicts", { cache: "no-store" })).json()); } catch (e) {}
+  } else if (window.DATA) {
+    rows = window.DATA;
+  }
+  const tags = new Set(rows.flatMap(r => r[6]));
+  const sel = $("tag"), cur = sel.value;
+  sel.length = 1;
+  [...tags].sort().forEach(t => sel.add(new Option(t, t)));
+  sel.value = cur;
+  apply(false);
+}
+
+function apply(resetPage = true) {
+  const q = $("q").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const tag = $("tag").value, st = $("status").value, seed = +$("seed").value || 0;
+  view = rows.filter(r => {
+    if (tag && !r[6].includes(tag)) return false;
+    const v = verdicts[r[0]]?.s;
+    if (st === "todo" && v) return false;
+    if (st === "ok" && v !== "ok") return false;
+    if (st === "bad" && v !== "bad") return false;
+    if (q.length) {
+      const hay = (r[5] + " " + names(r[4]) + " " + r[6].join(" ")).toLowerCase();
+      if (!q.every(w => hay.includes(w))) return false;
+    }
+    return true;
+  });
+  if ($("order").value === "random") view = view.map(r => [hash(r[0], seed), r]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  if (resetPage) page = 0;
+  render();
+}
+
+function save(k, s, d) {
+  if (s) verdicts[k] = { s, d: d || "" }; else delete verdicts[k];
+  localStorage.setItem(LS, JSON.stringify(verdicts));
+  if (served) fetch("/verdict", { method: "POST", body: JSON.stringify({ k, s: s || "", d: d || "" }) }).catch(() => {});
+}
+
+function stats() {
+  const vs = Object.values(verdicts), ok = vs.filter(v => v.s === "ok").length, bad = vs.filter(v => v.s === "bad").length;
+  const rate = ok + bad ? ` · ${(100 * bad / (ok + bad)).toFixed(1)}% wrong` : "";
+  $("stats").textContent = `${rows.length.toLocaleString()} described · ${view.length.toLocaleString()} shown · reviewed ${ok + bad} (✓${ok} ✗${bad})${rate}`;
+}
+
+function card(r) {
+  const v = verdicts[r[0]];
+  const el = document.createElement("div");
+  el.className = "card" + (v ? " " + v.s : "");
+  const img = new Image(); img.loading = "lazy"; img.src = imgUrl(r); img.alt = r[5];
+  const nm = document.createElement("div"); nm.className = "names"; nm.textContent = names(r[4]);
+  const d = document.createElement("div"); d.className = "desc"; d.textContent = r[5];
+  const t = document.createElement("div"); t.className = "tags"; t.textContent = r[6].join(" · ");
+  const act = document.createElement("div"); act.className = "actions";
+  const yes = document.createElement("button"); yes.className = "yes"; yes.textContent = "✓ right";
+  const no = document.createElement("button"); no.className = "no"; no.textContent = "✗ wrong";
+  const fix = document.createElement("input"); fix.className = "fix"; fix.placeholder = "what it really shows (optional)";
+  fix.hidden = !(v && v.s === "bad"); fix.value = v?.d || "";
+  yes.onclick = () => { save(r[0], v?.s === "ok" ? "" : "ok"); apply(false); };
+  no.onclick = () => { save(r[0], v?.s === "bad" ? "" : "bad", fix.value); apply(false); };
+  fix.onchange = () => save(r[0], "bad", fix.value);
+  act.append(yes, no);
+  el.append(img, nm, d, t, act, fix);
+  return el;
+}
+
+function render() {
+  const size = +$("size").value, pages = Math.max(1, Math.ceil(view.length / size));
+  page = Math.min(page, pages - 1);
+  const grid = $("grid"); grid.replaceChildren(...view.slice(page * size, (page + 1) * size).map(card));
+  $("msg").hidden = view.length > 0; $("msg").textContent = rows.length ? "nothing matches" : "no data yet";
+  $("where").textContent = `page ${page + 1} of ${pages}`;
+  $("prev").disabled = page === 0; $("next").disabled = page >= pages - 1;
+  stats();
+}
+
+["q", "tag", "status", "order", "seed", "size"].forEach(id => $(id).addEventListener(id === "q" || id === "seed" ? "input" : "change", () => apply()));
+$("prev").onclick = () => { page--; render(); scrollTo(0, 0); };
+$("next").onclick = () => { page++; render(); scrollTo(0, 0); };
+$("jump").onchange = () => { page = Math.max(0, (+$("jump").value || 1) - 1); render(); scrollTo(0, 0); };
+$("refresh").onclick = loadData;
+$("export").onclick = () => {
+  const out = Object.entries(verdicts).map(([k, v]) => ({ k, verdict: v.s, correction: v.d || undefined }));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }));
+  a.download = "emojikit-verdicts.json"; a.click();
+};
+loadData();
+</script>

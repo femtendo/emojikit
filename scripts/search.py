@@ -1,0 +1,91 @@
+"""Search the combo index by words in the description, mood tags, or the source emoji names.
+
+usage: python scripts/search.py "cozy coffee" [--tag cozy] [--name cat] [--limit 10] [--json | --md]
+Prints one result per line: key, source emoji, tags, description, image URL.
+"""
+import argparse
+import gzip
+import json
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import display_name, image_url  # noqa: E402
+
+DEFAULT_INDEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "index.jsonl.gz")
+
+
+def load_index(path=DEFAULT_INDEX):
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def words(text):
+    return {w[:-1] if len(w) > 3 and w.endswith("s") else w for w in re.findall(r"[a-z0-9]+", text.lower())}
+
+
+def url_of(row):
+    return row.get("u") or image_url(row["a"], row["b"], row["dt"])
+
+
+def score(row, tokens):
+    """Higher is better; 0 means no query word matched. Rows matching more distinct words rank first."""
+    desc, name, tags = words(row["d"]), words(row["n"]), set(row["t"])
+    matched, weight = 0, 0.0
+    for tok in tokens:
+        w = 0.0
+        if tok in tags:
+            w = max(w, 3)
+        if tok in desc:
+            w = max(w, 2)
+        if tok in name:
+            w = max(w, 1.5)
+        if w:
+            matched += 1
+            weight += w
+    return matched * 10 + weight if matched else 0
+
+
+def search(rows, query="", tag=None, name=None, limit=10):
+    tokens = sorted(words(query))
+    hits = []
+    for r in rows:
+        if tag and tag.lower() not in r["t"]:
+            continue
+        if name and name.lower() not in r["n"].lower():
+            continue
+        s = score(r, tokens) if tokens else 1
+        if s:
+            hits.append((s, r))
+    hits.sort(key=lambda h: (-h[0], h[1]["k"]))
+    return [r for _, r in hits[:limit]]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("query", nargs="?", default="")
+    ap.add_argument("--tag", help="require this mood tag")
+    ap.add_argument("--name", help="require this text in the source emoji names, e.g. cat")
+    ap.add_argument("--limit", type=int, default=10)
+    ap.add_argument("--index", default=DEFAULT_INDEX)
+    fmt = ap.add_mutually_exclusive_group()
+    fmt.add_argument("--json", action="store_true")
+    fmt.add_argument("--md", action="store_true", help="print a ready-to-paste markdown image per result")
+    args = ap.parse_args()
+    if not (args.query or args.tag or args.name):
+        ap.error("give a query, --tag or --name")
+    results = search(load_index(args.index), args.query, args.tag, args.name, args.limit)
+    for r in results:
+        if args.json:
+            print(json.dumps({**r, "url": url_of(r)}, ensure_ascii=False))
+        elif args.md:
+            print(f"![{r['d']}]({url_of(r)})  <!-- {display_name(r['n'])} -->")
+        else:
+            print(f"{r['k']} | {display_name(r['n'])} | {','.join(r['t'])} | {r['d']} | {url_of(r)}")
+    if not results:
+        print("no matches", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

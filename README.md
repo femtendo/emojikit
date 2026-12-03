@@ -18,13 +18,13 @@ It is a skill for coding agents (`SKILL.md`) and a set of small command-line too
 but Python. **No images are stored here**: every result links to the copy Google hosts, and those images
 belong to Google.
 
-## <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u1f35b/u1f35b_u1f9ec.png" height="28" alt="A magnifying glass over a DNA helix showing tiny curry bowls"> Why the descriptions matter
+## <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u1f9ec/u1f9ec_u1f35b.png" height="28" alt="A magnifying glass over a DNA helix showing tiny curry bowls"> Why the descriptions matter
 
 The two source names rarely tell you what you get:
 
 | picture | source names | what is actually drawn |
 |---|---|---|
-| <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u1f35b/u1f35b_u1f9ec.png" height="72" alt="Magnifying glass over a DNA helix showing curry bowls"> | dna + curry | a magnifying glass over a DNA helix, the lens full of tiny curry bowls |
+| <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u1f9ec/u1f9ec_u1f35b.png" height="72" alt="Magnifying glass over a DNA helix showing curry bowls"> | dna + curry | a magnifying glass over a DNA helix, the lens full of tiny curry bowls |
 | <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u1f373/u1f373_u1fad5.png" height="72" alt="Chef with a fondue pot head"> | fried egg + fondue | a chef whose head is a fondue pot on a flame, holding a pan |
 | <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20240530/u1f4da/u1f4da_u1f4fa.png" height="72" alt="A television held open like a book"> | books + tv | a retro television sitting in an open book, held by two hands |
 
@@ -110,7 +110,7 @@ marked wrong. You can also search, filter by tag or review status, and export th
 `--serve` mode the page reads the captions file on every refresh and saves verdicts to
 `work/verdicts.jsonl`. The server listens on the loopback address only.
 
-## <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u1f35b/u1f35b_u1f9ec.png" height="28" alt="A magnifying glass over a DNA helix showing curry bowls"> How accurate it is
+## <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u1f9ec/u1f9ec_u1f35b.png" height="28" alt="A magnifying glass over a DNA helix showing curry bowls"> How accurate it is
 
 Descriptions are written by a vision model from the images and checked for shape, not for truth. The only
 measurement so far is a hand-labeled sample of 54 combos, scored by keyword: about 95% of the key objects

@@ -29,6 +29,8 @@ path to that folder (shown when the skill loads), for example
    search.py "cozy coffee laptop" --limit 10
    search.py "sleepy" --group animal           # groups: animal, tech, heart, food, symbol
    search.py --tag techy --name robot
+   search.py --tags                            # community groups people have added, e.g. coffee-shop
+   search.py --tag coffee-shop                 # everything in one group
    search.py "ghost with a heart" --md          # ready-to-paste markdown
    ```
 
@@ -89,7 +91,7 @@ images yourself unless they ask.
 ## Files
 
 - `data/index.jsonl.gz`: the index. One row per combo: `k` key, `a`/`b` source codepoints, `dt` design date,
-  `n` source emoji names, `d` description, `t` mood tags, `c` priority groups. The image URL is rebuilt from
+  `n` source emoji names, `d` description, `t` mood tags, `c` priority groups, `x` community tags. The image URL is rebuilt from
   `a`, `b` and `dt`.
 - `scripts/search.py`, `scripts/brandkit.py`: the tools above. Standard library only.
 - `scripts/fetch_catalog.py`, `caption.py`, `build_index.py`: regenerate the index (see the README).

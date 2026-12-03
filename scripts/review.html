@@ -57,7 +57,7 @@
   <select id="tag"><option value="">any tag</option></select>
   <select id="status">
     <option value="">all</option><option value="todo">not reviewed</option>
-    <option value="ok">marked right</option><option value="bad">marked wrong</option><option value="fav">favourites</option>
+    <option value="ok">marked right</option><option value="bad">marked wrong</option><option value="fav">in the group named at right</option>
   </select>
   <select id="order">
     <option value="random">random order (fair sample)</option><option value="risk">riskiest first</option><option value="key">index order</option>
@@ -65,7 +65,8 @@
   <label>seed <input id="seed" type="number" value="1" style="width:64px"></label>
   <select id="size"><option>24</option><option selected>48</option><option>96</option></select>
   <button id="exp" title="your right/wrong marks as lines for data/reviews.jsonl, to send in a pull request">export reviews</button>
-  <button id="expfav" title="the combos you starred, as JSON">export favourites</button>
+  <label title="stars add a combo to this group. Use an existing mood (cozy) to suggest it for that mood, or a new name to start a group">star into <input id="coll" list="colls" value="favourites" style="width:130px"></label><datalist id="colls"></datalist>
+  <button id="expfav" title="every group you starred into, as lines for data/collections.jsonl, to send in a pull request">export collections</button>
   <span class="stats" id="stats"></span>
 </header>
 <div class="tabs" id="tabs"></div>
@@ -94,15 +95,19 @@
 <script src="data.js"></script>
 <script>
 const URL_BASE = "https://www.gstatic.com/android/keyboard/emojikitchen";
-// row: [key, a, b, date, names, description, tags, explicit url, groups, flags, risk score, 1 if already reviewed, [[label, other description]]]
+// row: [key, a, b, date, names, description, tags, explicit url, groups, flags, risk score, 1 if already reviewed, [[label, other description]], community tags]
 const cp = c => "u" + c.split("-").join("-u");
 const imgUrl = r => r[7] || `${URL_BASE}/${r[3]}/${cp(r[1])}/${cp(r[1])}_${cp(r[2])}.png`;
 const names = n => n.replaceAll("_", " ").replaceAll("-", " + ");
 const $ = id => document.getElementById(id);
-const LS = "emojikit.verdicts", LSF = "emojikit.favourites";
+const LS = "emojikit.verdicts", LSF = "emojikit.groups";
 const rows = window.DATA || [];
 const read = (key, empty) => { try { return JSON.parse(localStorage.getItem(key) || empty); } catch (e) { return JSON.parse(empty); } };
-const verdicts = read(LS, "{}"), favs = read(LSF, "{}");
+const verdicts = read(LS, "{}"), favs = read(LSF, "{}");  // favs: {group name: [keys]}
+const normTag = s => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24);
+const curGroup = () => normTag($("coll").value) || "favourites";
+const inGroup = (k, g = curGroup()) => (favs[g] || []).includes(k);
+const toggleGroup = (k, g = curGroup()) => { const a = favs[g] = favs[g] || []; const i = a.indexOf(k); i < 0 ? a.push(k) : a.splice(i, 1); if (!a.length) delete favs[g]; store(); };
 const store = () => { try { localStorage.setItem(LS, JSON.stringify(verdicts)); localStorage.setItem(LSF, JSON.stringify(favs)); } catch (e) {} };
 
 const WHY = {
@@ -130,7 +135,9 @@ function hash(s, seed) { // small deterministic string hash, so "random" order i
 
 function init() {
   const tags = new Set(rows.flatMap(r => r[6]));
+  rows.forEach(r => r[13].forEach(t => tags.add(t)));
   [...tags].sort().forEach(t => $("tag").add(new Option(t, t)));
+  $("colls").replaceChildren(...[...tags].sort().map(t => new Option(t)));
   apply(false);
 }
 
@@ -139,14 +146,14 @@ function apply(resetPage = true) {
   const tag = $("tag").value, st = $("status").value, seed = +$("seed").value || 0, test = TABS[tab][2];
   view = rows.filter(r => {
     if (!test(r)) return false;
-    if (tag && !r[6].includes(tag)) return false;
+    if (tag && !r[6].includes(tag) && !r[13].includes(tag)) return false;
     const v = verdicts[r[0]]?.s;
     if (st === "todo" && (v || r[11])) return false;
     if (st === "ok" && v !== "ok") return false;
     if (st === "bad" && v !== "bad") return false;
-    if (st === "fav" && !favs[r[0]]) return false;
+    if (st === "fav" && !inGroup(r[0])) return false;
     if (q.length) {
-      const hay = (r[5] + " " + names(r[4]) + " " + r[6].join(" ")).toLowerCase();
+      const hay = (r[5] + " " + names(r[4]) + " " + r[6].join(" ") + " " + r[13].join(" ")).toLowerCase();
       if (!q.every(w => hay.includes(w))) return false;
     }
     return true;
@@ -181,7 +188,7 @@ function card(r) {
   const img = new Image(); img.loading = "lazy"; img.src = imgUrl(r); img.alt = r[5];
   const nm = document.createElement("div"); nm.className = "names"; nm.textContent = names(r[4]);
   const d = document.createElement("div"); d.className = "desc"; d.textContent = r[5];
-  const t = document.createElement("div"); t.className = "tags"; t.textContent = r[6].join(" · ");
+  const t = document.createElement("div"); t.className = "tags"; t.textContent = r[6].join(" · ") + (r[13].length ? "  ·  #" + r[13].join(" #") : "");
   const why = document.createElement("div"); why.className = "why"; why.append(...chips(r));
   const altBox = document.createElement("div");
   for (const [label, text] of r[12]) { const l = document.createElement("div"); l.className = "alt"; l.textContent = label + ": " + text; altBox.append(l); }
@@ -193,8 +200,8 @@ function card(r) {
   const no = document.createElement("button"); no.className = "no"; no.textContent = "✗ wrong";
   const fix = document.createElement("input"); fix.className = "fix"; fix.placeholder = "what it really shows (optional)";
   fix.hidden = !(v && v.s === "bad"); fix.value = v?.d || "";
-  const star = document.createElement("button"); star.className = "star" + (favs[r[0]] ? " on" : ""); star.textContent = "★"; star.title = "favourite";
-  star.onclick = () => { favs[r[0]] ? delete favs[r[0]] : (favs[r[0]] = 1); store(); star.classList.toggle("on"); };
+  const star = document.createElement("button"); star.className = "star" + (inGroup(r[0]) ? " on" : ""); star.textContent = "★"; star.title = "add to / remove from the group named in the header";
+  star.onclick = () => { toggleGroup(r[0]); star.classList.toggle("on"); drawGroups(); };
   yes.onclick = () => { save(r[0], v?.s === "ok" ? "" : "ok"); apply(false); };
   no.onclick = () => { save(r[0], v?.s === "bad" ? "" : "bad", fix.value); apply(false); };
   fix.onchange = () => { save(r[0], "bad", fix.value); apply(false); };
@@ -285,6 +292,13 @@ $("exp").onclick = () => {  // right = confirmed as is; wrong with a fix = corre
   download("reviews.jsonl", lines.map(l => JSON.stringify(l)).join("\n") + "\n");
   if (skipped.length) $("stats").textContent = `${skipped.length} marked wrong without a fix were left out: add the real description to include them`;
 };
-$("expfav").onclick = () => download("favourites.json", JSON.stringify(Object.keys(favs).map(k => { const r = rows.find(x => x[0] === k); return r ? { k, names: names(r[4]), description: r[5], url: imgUrl(r) } : { k }; }), null, 1));
+$("expfav").onclick = () => {  // one line per combo and group
+  const lines = Object.entries(favs).flatMap(([tag, keys]) => keys.map(k => JSON.stringify({ k, tag })));
+  download("collections.jsonl", lines.join(String.fromCharCode(10)) + String.fromCharCode(10));
+};
+function drawGroups() { const n = Object.values(favs).reduce((a, v) => a + v.length, 0); $("expfav").textContent = `export collections (${n})`; }
+$("coll").addEventListener("input", () => { drawGroups(); if ($("status").value === "fav") apply(); });
+$("coll").addEventListener("change", () => { $("coll").value = curGroup(); apply(false); });
+drawGroups();
 init();
 </script>

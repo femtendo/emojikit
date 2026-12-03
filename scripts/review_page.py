@@ -3,7 +3,8 @@ description, right/wrong buttons, a risk-ordered "high risk" list, and favourite
 
 usage: python scripts/review_page.py [--index data/index.jsonl.gz] [--out review] [--alt "second look=path.jsonl" ...]
 Then open review/index.html in a browser. Nothing is sent anywhere: marks are kept in the browser, and
-"export reviews" downloads them as lines for data/reviews.jsonl (see CONTRIBUTING.md).
+"export reviews" downloads them as lines for data/reviews.jsonl, and "export collections" downloads
+groupings (a tag and the combos in it) as lines for data/collections.jsonl (see CONTRIBUTING.md).
 
 --alt LABEL=PATH (repeatable) shows another description of the same combo, from a JSON-lines file of
 {"k": key, "d": text} such as a second captioning run, with a button to adopt it as the fix.
@@ -39,7 +40,7 @@ def read_alt(path):
 
 def build_rows(index_rows, alts=()):
     """Compact rows [k, a, b, dt, n, description, tags, explicit url or "", groups, risk flags, risk score,
-    1 if a person already reviewed it, [[label, other description], ...]]. Flags are computed from the index alone (see risk.py)."""
+    1 if a person already reviewed it, [[label, other description], ...], community tags]. Flags are computed from the index alone (see risk.py)."""
     dup = risk.duplicate_counts(r["d"] for r in index_rows)
     sigs = risk.signatures((r["n"], r["d"]) for r in index_rows)
     rows = []
@@ -48,7 +49,7 @@ def build_rows(index_rows, alts=()):
         groups = r.get("c", [])
         fl = risk.flags(r["n"], r["d"], r["t"], groups, dup[r["d"].lower().strip(" .")], sigs)
         rows.append([r["k"], r["a"], r["b"], r["dt"], r["n"], r["d"], r["t"], r.get("u", ""), groups, fl,
-                     risk.score(fl), 1 if r.get("v") else 0, other])
+                     risk.score(fl), 1 if r.get("v") else 0, other, r.get("x", [])])
     return rows
 
 

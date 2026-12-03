@@ -313,7 +313,7 @@ def test_review_rows_come_from_the_index_and_mark_reviewed_ones():
     assert rows[0][:7] == ["k0", "1f600", "1f431", "20240101", "face-cat0", "Grinning cat number 0 on a mat", ["cute"]]
     assert rows[0][7] == "" and rows[0][11] == 0
     assert rows[1][7] == "https://example.invalid/z.png" and rows[1][11] == 1
-    assert len(rows[0]) == 13 and rows[0][12] == []
+    assert len(rows[0]) == 14 and rows[0][12] == [] and rows[0][13] == []
     other = review_page.build_rows(idx, [("second look", {"k0": "A cat.", "k1": idx[1]["d"]})])
     assert other[0][12] == [["second look", "A cat."]] and other[1][12] == []  # identical text is not offered
 
@@ -385,3 +385,30 @@ def test_risk_score_weights_and_learned_signatures():
     assert "poop" in sigs["hankey"]
     assert risk.missing_sources("hankey-mountain", risk.words("A tall cliff"), sigs)[0] == "hankey"
     assert risk.missing_sources("hankey-mountain", risk.words("Poop on a cliff"), sigs) == []
+
+
+def test_collections_add_community_tags_and_validate(tmp_path):
+    rows = [{"k": "a", "d": "x"}, {"k": "b", "d": "y"}]
+    p = tmp_path / "c.jsonl"
+    p.write_text(chr(10).join(['{"k":"a","tag":"coffee-shop"}', '{"k":"a","tag":"cozy"}', '{"k":"a","tag":"cozy"}', '{"k":"zzz","tag":"cozy"}']) + chr(10), encoding="utf-8")
+    cols = build_index.read_collections(str(p))
+    tagged, lost = build_index.apply_collections(rows, cols)
+    assert rows[0]["x"] == ["coffee-shop", "cozy"] and "x" not in rows[1] and (tagged, lost) == (1, ["zzz"])
+    assert build_index.read_collections(str(tmp_path / "nope.jsonl")) == {}
+
+
+@pytest.mark.parametrize("line", ['{"k":"a","tag":"Cozy"}', '{"k":"a","tag":"two words"}', '{"k":"a","tag":"-x"}', '{"k":"a","tag":"x--y"}',
+                                  '{"k":"a","tag":"' + "a" * 25 + '"}', '{"k":"a"}', "oops"])
+def test_collections_reject_bad_tag_names(tmp_path, line):
+    p = tmp_path / "c.jsonl"
+    p.write_text(line + chr(10), encoding="utf-8")
+    with pytest.raises(ValueError):
+        build_index.read_collections(str(p))
+
+
+def test_search_finds_community_tags_by_word_and_by_tag_filter():
+    rows = [{"k": "1", "a": "1", "b": "2", "dt": "20240101", "n": "cat-mat", "d": "Cat on a mat.", "t": ["cute"], "x": ["coffee-shop"]},
+            {"k": "2", "a": "3", "b": "4", "dt": "20240101", "n": "dog-bone", "d": "Dog with a bone.", "t": ["cute"]}]
+    assert [r["k"] for r in search.search(rows, "coffee")] == ["1"]
+    assert [r["k"] for r in search.search(rows, tag="coffee-shop")] == ["1"]
+    assert [r["k"] for r in search.search(rows, tag="cute")] == ["1", "2"] or len(search.search(rows, tag="cute")) == 2

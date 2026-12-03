@@ -18,6 +18,23 @@ It is a skill for coding agents (`SKILL.md`) and a set of small command-line too
 but Python. **No images are stored here**: every result links to the copy Google hosts, and those images
 belong to Google.
 
+## <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20240530/u2b50/u2b50_u1f5c3-ufe0f.png" height="28" alt="A star on a card file box of folders"> Collections: groups made by people
+
+The 15 mood tags come from a model. Collections come from people. Anyone can put combos into a group:
+
+- **Suggest a combo for a mood.** Star it into `cozy` (or any existing tag) and send it in.
+- **Start a new group.** Star combos into `coffee-shop`, `night-shift` or `release-notes` and send the group in.
+- **Use them like any tag.** Once merged, `search.py --tag coffee-shop` lists the group, and `search.py "coffee"`
+  also finds combos a person put there, ranked with the description matches. `search.py --tags` lists every group.
+
+```
+python scripts/review_page.py      # open review/index.html, set "star into" to a group name, star combos
+                                   # press "export collections", add the lines to data/collections.jsonl
+```
+
+One line per combo and group, `{"k": "1f35b_1f9ec", "tag": "lab-snacks"}`. Names are lowercase letters, digits
+and single hyphens, up to 24 characters. `CONTRIBUTING.md` has the steps.
+
 ## <img src="https://www.gstatic.com/android/keyboard/emojikitchen/20241021/u1f9ec/u1f9ec_u1f35b.png" height="28" alt="A magnifying glass over a DNA helix showing tiny curry bowls"> Why the descriptions matter
 
 The two source names rarely tell you what you get:
@@ -65,6 +82,7 @@ emoji, none in code or commit messages).
 | `c` | priority groups of the two emoji (animal, tech, heart, food, symbol), when any |
 | `u` | explicit URL, only when it differs from the standard pattern |
 | `v` | `1` when a person has checked the description (see `data/reviews.jsonl`) |
+| `x` | community tags, from `data/collections.jsonl`, when any |
 
 Image URL: `https://www.gstatic.com/android/keyboard/emojikitchen/{dt}/u{a}/u{a}_u{b}.png`
 (codepoint sequences such as `2764-fe0f` become `u2764-ufe0f`).
@@ -76,7 +94,7 @@ Needs Python 3.10+ and Pillow.
 ```
 python scripts/fetch_catalog.py                 # download the combination list -> work/catalog.jsonl
 python scripts/caption.py --workers 12          # describe every combo -> work/captions.jsonl
-python scripts/build_index.py                   # merge, then apply data/reviews.jsonl -> data/index.jsonl.gz
+python scripts/build_index.py                   # merge, then apply data/reviews.jsonl and data/collections.jsonl
 ```
 
 `caption.py` works with any OpenAI-compatible vision endpoint, configured by environment variables:
@@ -111,7 +129,7 @@ Open `review/index.html` in a browser. It needs only the shipped index, no serve
   seems to leave out one of the two source emoji). Marking one right, or wrong with a fix, takes it off the list.
   **review high risk one by one** shows one at a time with big buttons (keys Y, N, S, B).
 - **Category mismatch**: combos whose first mood tag nothing in the description supports.
-- **Favourites**: star combos you like and export the list.
+- **Collections**: star combos into a named group and export the groups (see above).
 
 Marks stay in your browser. **export reviews** downloads them as lines for `data/reviews.jsonl`, which is how a
 fix gets into the index: see `CONTRIBUTING.md`. `python scripts/build_index.py` applies that file on top of the

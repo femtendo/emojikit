@@ -7,6 +7,9 @@ Then open review/index.html in a browser. Nothing is sent anywhere: marks are ke
 "export reviews" downloads them as lines for data/reviews.jsonl, and "export collections" downloads
 groupings (a tag and the combos in it) as lines for data/collections.jsonl (see CONTRIBUTING.md).
 
+--serve [--port 8700] [--save work/verdicts.jsonl] builds the page, then serves it on the loopback address only and
+writes every mark to the save file as it is made, so nothing depends on the browser keeping its storage.
+
 --alt LABEL=PATH (repeatable) shows another description of the same combo, from a JSON-lines file of
 {"k": key, "d": text} such as a second captioning run, with a button to adopt it as the fix.
 """
@@ -15,6 +18,10 @@ import gzip
 import json
 import os
 import sys
+import threading
+import time
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -54,6 +61,67 @@ def build_rows(index_rows, alts=()):
     return rows
 
 
+def latest_verdicts(path):
+    """{key: {"s": "ok"|"bad", "d": text}} from an append-only file; a record with an empty mark removes one."""
+    state = {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                try:
+                    rec = json.loads(line)
+                except ValueError:  # a line still being written
+                    continue
+                if rec.get("s") in ("ok", "bad"):
+                    state[rec["k"]] = {"s": rec["s"], "d": rec.get("d", "")}
+                else:
+                    state.pop(rec.get("k"), None)
+    return state
+
+
+def make_handler(directory, save_path):
+    class Handler(SimpleHTTPRequestHandler):
+        def send_json(self, code, body=b""):
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            if self.path.split("?")[0] == "/verdicts":
+                return self.send_json(200, json.dumps(latest_verdicts(save_path)).encode())
+            if self.path == "/favicon.ico":
+                return self.send_json(204)
+            return super().do_GET()
+
+        def do_POST(self):
+            if self.path != "/verdict":
+                return self.send_json(404)
+            try:
+                rec = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+                line = {"k": str(rec["k"]), "s": rec.get("s", ""), "d": str(rec.get("d", "")), "ts": int(time.time())}
+            except (ValueError, KeyError):
+                return self.send_json(400)
+            os.makedirs(os.path.dirname(save_path) or ".", exist_ok=True)
+            with open(save_path, "a", encoding="utf-8") as f:
+                f.write(json.dumps(line, ensure_ascii=False) + chr(10))
+            self.send_json(204)
+
+        def log_message(self, *a):
+            pass
+
+    return partial(Handler, directory=directory)
+
+
+def serve(args):
+    httpd = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(args.out, args.save))
+    print(f"review page: http://localhost:{httpd.server_address[1]}/  marks are saved to {args.save}  (Ctrl+C to stop)")
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
 def write_static(args):
     only = getattr(args, "only", None)
     alts = []
@@ -81,8 +149,14 @@ def main():
     ap.add_argument("--index", default=DEFAULT_INDEX)
     ap.add_argument("--out", default="review")
     ap.add_argument("--only", metavar="FILE", help="only these combos: a text file with one key per line")
+    ap.add_argument("--serve", action="store_true", help="serve the page on localhost and save marks to a file")
+    ap.add_argument("--port", type=int, default=8700)
+    ap.add_argument("--save", default="work/verdicts.jsonl")
     ap.add_argument("--alt", action="append", default=[], metavar="LABEL=PATH", help="another description to show and adopt")
-    write_static(ap.parse_args())
+    args = ap.parse_args()
+    write_static(args)
+    if args.serve:
+        serve(args)
 
 
 if __name__ == "__main__":

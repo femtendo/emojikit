@@ -435,3 +435,24 @@ def test_review_page_can_be_limited_to_listed_keys(tmp_path):
     review_page.write_static(argparse.Namespace(index=str(path), out=str(tmp_path / "o"), only=str(keys)))
     data = (tmp_path / "o" / "data.js").read_text(encoding="utf-8")
     assert '"k1"' in data and '"k0"' not in data and '"k2"' not in data
+
+
+def test_review_server_saves_marks_to_a_file_and_returns_the_latest(tmp_path):
+    import threading
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+    import review_page
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / "index.html").write_text("hi", encoding="utf-8")
+    save = tmp_path / "v.jsonl"
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), review_page.make_handler(str(tmp_path / "out"), str(save)))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+    try:
+        for rec in ({"k": "a", "s": "ok"}, {"k": "b", "s": "bad", "d": "a fix"}, {"k": "a", "s": ""}):
+            urllib.request.urlopen(urllib.request.Request(base + "/verdict", data=json.dumps(rec).encode(), method="POST")).read()
+        assert json.load(urllib.request.urlopen(base + "/verdicts")) == {"b": {"s": "bad", "d": "a fix"}}
+        assert urllib.request.urlopen(base + "/index.html").read() == b"hi"
+        assert len(save.read_text(encoding="utf-8").splitlines()) == 3
+    finally:
+        httpd.shutdown()

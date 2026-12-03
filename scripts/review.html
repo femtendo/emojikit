@@ -108,6 +108,7 @@ const normTag = s => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(
 const curGroup = () => normTag($("coll").value) || "favourites";
 const inGroup = (k, g = curGroup()) => (favs[g] || []).includes(k);
 const toggleGroup = (k, g = curGroup()) => { const a = favs[g] = favs[g] || []; const i = a.indexOf(k); i < 0 ? a.push(k) : a.splice(i, 1); if (!a.length) delete favs[g]; store(); };
+const served = location.protocol.startsWith("http");  // served by review_page.py --serve: marks are also saved to disk
 const store = () => { try { localStorage.setItem(LS, JSON.stringify(verdicts)); localStorage.setItem(LSF, JSON.stringify(favs)); } catch (e) {} };
 
 const WHY = {
@@ -133,7 +134,8 @@ function hash(s, seed) { // small deterministic string hash, so "random" order i
   return h >>> 0;
 }
 
-function init() {
+async function init() {
+  if (served) { try { Object.assign(verdicts, await (await fetch("verdicts", { cache: "no-store" })).json()); store(); } catch (e) {} }
   const tags = new Set(rows.flatMap(r => r[6]));
   rows.forEach(r => r[13].forEach(t => tags.add(t)));
   [...tags].sort().forEach(t => $("tag").add(new Option(t, t)));
@@ -168,6 +170,7 @@ function apply(resetPage = true) {
 function save(k, s, d) {
   if (s) verdicts[k] = { s, d: d || "" }; else delete verdicts[k];
   store();
+  if (served) fetch("verdict", { method: "POST", body: JSON.stringify({ k, s: s || "", d: d || "" }) }).catch(() => {});
 }
 
 function stats() {

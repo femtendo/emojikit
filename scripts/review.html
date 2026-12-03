@@ -24,6 +24,13 @@
   .fix { width: 100%; box-sizing: border-box; font: inherit; }
   nav { display: flex; gap: 10px; justify-content: center; align-items: center; padding: 8px 16px 28px; }
   nav button { font: inherit; padding: 5px 12px; }
+  .tabs { display: flex; gap: 6px; padding: 8px 16px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .tabs button { font: inherit; padding: 6px 12px; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; background: none; cursor: pointer; color: inherit; }
+  .tabs button.on { background: var(--line); font-weight: 600; }
+  #tabnote { padding: 8px 16px 0; color: var(--mute); font-size: 13px; }
+  .why { display: flex; flex-wrap: wrap; gap: 4px; }
+  .why span { font-size: 11px; padding: 1px 6px; border-radius: 10px; background: #e8a33a33; border: 1px solid #e8a33a88; }
+  .why span.c { background: #4a8fe733; border-color: #4a8fe788; }
   #msg { padding: 40px; text-align: center; color: var(--mute); }
 </style>
 <header>
@@ -34,7 +41,7 @@
     <option value="ok">marked right</option><option value="bad">marked wrong</option>
   </select>
   <select id="order">
-    <option value="random">random order (fair sample)</option><option value="key">catalog order</option>
+    <option value="random">random order (fair sample)</option><option value="risk">riskiest first</option><option value="key">catalog order</option>
   </select>
   <label>seed <input id="seed" type="number" value="1" style="width:64px"></label>
   <select id="size"><option>24</option><option selected>48</option><option>96</option></select>
@@ -42,6 +49,8 @@
   <button id="export">export verdicts</button>
   <span class="stats" id="stats"></span>
 </header>
+<div class="tabs" id="tabs"></div>
+<div id="tabnote"></div>
 <div id="msg">loading…</div>
 <main id="grid"></main>
 <nav>
@@ -57,6 +66,19 @@ const imgUrl = r => r[7] || `${URL_BASE}/${r[3]}/${cp(r[1])}/${cp(r[1])}_${cp(r[
 const names = n => n.replaceAll("_", " ").replaceAll("-", " + ");
 const $ = id => document.getElementById(id);
 const served = location.protocol.startsWith("http");
+const WHY = {
+  vague: "description is vague, very short, or names the emoji instead of what is drawn",
+  long: "description is much longer than asked for",
+  hedged: "description hedges (maybe, appears, possibly)",
+  duplicate: "the exact same description is used on 4+ combos",
+  unrelated: "description shares no word with either source emoji name",
+};
+const TABS = {
+  all: ["all", "Every described combo.", r => true],
+  high: ["high risk", "The description itself looks unreliable: vague, hedged, too long, copied onto several combos, or unrelated to both source emoji. Checking these first finds the most errors per minute.", r => r[9].some(f => !f.startsWith("cat:"))],
+  cat: ["category mismatch", "The first mood tag claims a category (food, techy, love, nature, spooky, sporty, magic) that neither the description, the source names nor the emoji's own category supports. The description may be right and the tag wrong; mark ✗ only if the description is wrong.", r => r[9].some(f => f.startsWith("cat:"))],
+};
+let tab = "all";
 const LS = "emojikit.verdicts";
 
 let rows = [], view = [], page = 0, verdicts = {};
@@ -80,6 +102,7 @@ async function loadData() {
   sel.length = 1;
   [...tags].sort().forEach(t => sel.add(new Option(t, t)));
   sel.value = cur;
+  drawTabs();
   apply(false);
 }
 
@@ -87,6 +110,7 @@ function apply(resetPage = true) {
   const q = $("q").value.toLowerCase().split(/\s+/).filter(Boolean);
   const tag = $("tag").value, st = $("status").value, seed = +$("seed").value || 0;
   view = rows.filter(r => {
+    if (!TABS[tab][2](r)) return false;
     if (tag && !r[6].includes(tag)) return false;
     const v = verdicts[r[0]]?.s;
     if (st === "todo" && v) return false;
@@ -98,7 +122,8 @@ function apply(resetPage = true) {
     }
     return true;
   });
-  if ($("order").value === "random") view = view.map(r => [hash(r[0], seed), r]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  if ($("order").value === "risk") view = view.map(r => [-r[9].length, hash(r[0], seed), r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+  else if ($("order").value === "random") view = view.map(r => [hash(r[0], seed), r]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   if (resetPage) page = 0;
   render();
 }
@@ -123,6 +148,9 @@ function card(r) {
   const nm = document.createElement("div"); nm.className = "names"; nm.textContent = names(r[4]);
   const d = document.createElement("div"); d.className = "desc"; d.textContent = r[5];
   const t = document.createElement("div"); t.className = "tags"; t.textContent = r[6].join(" · ");
+  const why = document.createElement("div"); why.className = "why";
+  for (const f of r[9]) { const sp = document.createElement("span"); const c = f.startsWith("cat:"); sp.className = c ? "c" : "";
+    sp.textContent = c ? "tag: " + f.slice(4) : f; sp.title = c ? `first tag is "${f.slice(4)}" but nothing drawn or named fits it` : WHY[f] || f; why.append(sp); }
   const act = document.createElement("div"); act.className = "actions";
   const yes = document.createElement("button"); yes.className = "yes"; yes.textContent = "✓ right";
   const no = document.createElement("button"); no.className = "no"; no.textContent = "✗ wrong";
@@ -132,8 +160,19 @@ function card(r) {
   no.onclick = () => { save(r[0], v?.s === "bad" ? "" : "bad", fix.value); apply(false); };
   fix.onchange = () => save(r[0], "bad", fix.value);
   act.append(yes, no);
-  el.append(img, nm, d, t, act, fix);
+  el.append(img, nm, d, t, ...(r[9].length ? [why] : []), act, fix);
   return el;
+}
+
+function drawTabs() {
+  const box = $("tabs"); box.replaceChildren();
+  for (const [id, [label, , test]] of Object.entries(TABS)) {
+    const b = document.createElement("button"); b.className = id === tab ? "on" : "";
+    b.textContent = `${label} (${(id === "all" ? rows.length : rows.filter(test).length).toLocaleString()})`;
+    b.onclick = () => { tab = id; if (id !== "all") $("order").value = "risk"; else if ($("order").value === "risk") $("order").value = "random"; drawTabs(); apply(); };
+    box.append(b);
+  }
+  $("tabnote").textContent = TABS[tab][1];
 }
 
 function render() {

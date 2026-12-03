@@ -306,7 +306,8 @@ def test_review_rows_only_for_captioned_combos_and_keep_explicit_url():
     cat[2]["u"] = "https://example.invalid/z.png"
     rows = review_page.build_rows(cat, {"k0": {"d": "x", "t": ["cute"]}, "k2": {"d": "z", "t": []}})
     assert [r[0] for r in rows] == ["k0", "k2"]
-    assert rows[0] == ["k0", "1f600", "1f431", "20240101", "face-cat0", "x", ["cute"]]
+    assert rows[0][:7] == ["k0", "1f600", "1f431", "20240101", "face-cat0", "x", ["cute"]]
+    assert rows[0][7] == "" and rows[0][8] == [] and "vague" in rows[0][9]  # one-word description is flagged
     assert rows[1][7] == "https://example.invalid/z.png"
 
 
@@ -336,3 +337,15 @@ def test_search_index_round_trip(tmp_path):
         for r in INDEX:
             f.write(json.dumps(r) + "\n")
     assert len(search.load_index(str(p))) == 3
+
+
+def test_risk_flags_separate_unreliable_text_from_category_mismatch():
+    import risk
+    assert risk.flags("cat-heart", "Orange cat holding a red heart.", ["cute"], ["animal", "heart"]) == []
+    assert "vague" in risk.flags("cat-heart", "A mix of two emoji.", ["cute"])
+    assert "unrelated" in risk.flags("cat-heart", "Blue square with dots.", ["cute"])
+    assert "duplicate" in risk.flags("cat-heart", "Orange cat holding a red heart.", ["cute"], duplicates=9)
+    assert "cat:food" in risk.flags("cat-heart", "Grey cat holding a red heart.", ["food"])  # nothing edible
+    assert "cat:food" not in risk.flags("cat-pizza", "Cat on a pizza.", ["food"], ["animal", "food"])
+    assert "cat:food" not in risk.flags("cat-heart", "Cat eating a cookie.", ["food"])  # description vouches
+    assert "cat:food" not in risk.flags("cat-heart", "Orange cat holding a red heart.", ["cute", "food"])  # only first tag counts

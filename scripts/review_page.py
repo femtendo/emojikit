@@ -15,20 +15,24 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import risk  # noqa: E402
+
 TEMPLATE = os.path.join(HERE, "review.html")
 
 
 def build_rows(catalog, captions):
-    """Compact rows [k, a, b, dt, n, description, tags(, explicit url)] for combos that have a caption."""
+    """Compact rows [k, a, b, dt, n, description, tags, explicit url or "", groups, risk flags] for combos
+    that have a caption. Flags come from risk.py; "cat:" flags mean the tags or category look off."""
+    dup = risk.duplicate_counts(c["d"] for c in captions.values())
     rows = []
     for e in catalog:
         c = captions.get(e["k"])
         if not c:
             continue
-        row = [e["k"], e["a"], e["b"], e["dt"], e["n"], c["d"], c["t"]]
-        if "u" in e:
-            row.append(e["u"])
-        rows.append(row)
+        groups = e.get("c", [])
+        rows.append([e["k"], e["a"], e["b"], e["dt"], e["n"], c["d"], c["t"], e.get("u", ""), groups,
+                     risk.flags(e["n"], c["d"], c["t"], groups, dup[c["d"].lower().strip(" .")])])
     return rows
 
 

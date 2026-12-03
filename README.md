@@ -106,7 +106,8 @@ python scripts/review_page.py --out work/review   # or write a static copy and o
 A grid of every described combo: the picture, the two source names, the description and the tags, with
 **right / wrong** buttons and an optional "what it really shows" field. The default order is a seeded random
 shuffle, so the first pages are a fair sample; the header shows how many you have reviewed and the share
-marked wrong. You can also search, filter by tag or review status, and export the verdicts as JSON. In
+marked wrong. Two extra tabs list the likeliest errors first: **high risk** (vague, hedged, copied or
+name-unrelated descriptions) and **category mismatch** (a mood tag nothing in the combo supports). You can also search, filter by tag or review status, and export the verdicts as JSON. In
 `--serve` mode the page reads the captions file on every refresh and saves verdicts to
 `work/verdicts.jsonl`. The server listens on the loopback address only.
 

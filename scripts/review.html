@@ -28,6 +28,8 @@
   .tabs button { font: inherit; padding: 6px 12px; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; background: none; cursor: pointer; color: inherit; }
   .tabs button.on { background: var(--line); font-weight: 600; }
   #tabnote { padding: 8px 16px 0; color: var(--mute); font-size: 13px; }
+  .second { font-size: 13px; color: var(--mute); font-style: italic; }
+  #solo .second { font-size: 16px; max-width: 560px; text-align: center; }
   .why { display: flex; flex-wrap: wrap; gap: 4px; }
   .why span { font-size: 11px; padding: 1px 6px; border-radius: 10px; background: #e8a33a33; border: 1px solid #e8a33a88; }
   .why span.c { background: #4a8fe733; border-color: #4a8fe788; }
@@ -70,6 +72,7 @@
   <img id="si" alt="">
   <div class="names" id="snm"></div>
   <div class="desc" id="sd"></div>
+  <div class="second" id="s2"></div>
   <div class="tags" id="st"></div>
   <div class="why" id="sw"></div>
   <input id="sfix" placeholder="what it really shows (optional, then press wrong)">
@@ -95,11 +98,12 @@ const WHY = {
   hedged: "description hedges (maybe, appears, possibly)",
   duplicate: "the exact same description is used on 3+ combos (about 40% of these were wrong in hand review)",
   unrelated: "description shows neither source emoji",
+  disagree: "a second pass by the same model describes this picture with very different words",
   missing: "description does not seem to show one of the two source emoji (about 28% wrong in hand review)",
 };
 const TABS = {
   all: ["all", "Every described combo.", r => true],
-  high: ["high risk", "The description looks unreliable: copied onto several combos, or it seems to leave out one of the two source emoji. Weighted from hand-review results; riskiest first.", r => r[10] >= HIGH_AT],
+  high: ["high risk", "The description looks unreliable: copied onto several combos, it seems to leave out a source emoji, or a second pass by the same model describes the picture very differently (shown as \"second look\"). Riskiest first.", r => r[10] >= HIGH_AT && verdicts[r[0]]?.s !== "ok"],  // marking one right takes it off the list, live
   cat: ["category mismatch", "The first mood tag claims a category (food, techy, love, nature, spooky, sporty, magic) that neither the description, the source names nor the emoji's own category supports. The description may be right and the tag wrong; mark ✗ only if the description is wrong.", r => r[9].some(f => f.startsWith("cat:"))],
 };
 const HIGH_AT = 3;  // risk score from scripts/risk.py; vague-only descriptions score 1 and stay out
@@ -151,6 +155,7 @@ function apply(resetPage = true) {
   else if ($("order").value === "random") view = view.map(r => [hash(r[0], seed), r]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   if (resetPage) page = 0;
   render();
+  drawTabs();
 }
 
 function save(k, s, d) {
@@ -176,6 +181,7 @@ function card(r) {
   const why = document.createElement("div"); why.className = "why";
   for (const f of r[9]) { const sp = document.createElement("span"); const c = f.startsWith("cat:"); sp.className = c ? "c" : "";
     sp.textContent = c ? "tag: " + f.slice(4) : f; sp.title = c ? `first tag is "${f.slice(4)}" but nothing drawn or named fits it` : WHY[f] || f; why.append(sp); }
+  const second = document.createElement("div"); second.className = "second"; second.textContent = r[11] ? "second look: " + r[11] : "";
   const act = document.createElement("div"); act.className = "actions";
   const yes = document.createElement("button"); yes.className = "yes"; yes.textContent = "✓ right";
   const no = document.createElement("button"); no.className = "no"; no.textContent = "✗ wrong";
@@ -185,7 +191,7 @@ function card(r) {
   no.onclick = () => { save(r[0], v?.s === "bad" ? "" : "bad", fix.value); apply(false); };
   fix.onchange = () => save(r[0], "bad", fix.value);
   act.append(yes, no);
-  el.append(img, nm, d, t, ...(r[9].length ? [why] : []), act, fix);
+  el.append(img, nm, d, ...(r[11] ? [second] : []), t, ...(r[9].length ? [why] : []), act, fix);
   return el;
 }
 
@@ -209,18 +215,18 @@ function soloStart() {
     .sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]); qi = 0; $("solo").hidden = false; soloShow();
 }
 function soloShow() {
-  if (qi >= queue.length) { $("sn").textContent = "all high-risk combos reviewed"; $("si").removeAttribute("src"); ["snm", "sd", "st", "sw"].forEach(i => $(i).textContent = ""); $("sfix").hidden = true; return; }
+  if (qi >= queue.length) { $("sn").textContent = "all high-risk combos reviewed"; $("si").removeAttribute("src"); ["snm", "sd", "s2", "st", "sw"].forEach(i => $(i).textContent = ""); $("sfix").hidden = true; return; }
   const r = queue[qi];
   $("sn").textContent = `${qi + 1} of ${queue.length} high-risk combos not yet reviewed`;
   $("si").src = imgUrl(r); $("si").alt = r[5];
-  $("snm").textContent = names(r[4]); $("sd").textContent = r[5]; $("st").textContent = r[6].join(" · ");
+  $("snm").textContent = names(r[4]); $("sd").textContent = r[5]; $("s2").textContent = r[11] ? "second look: " + r[11] : ""; $("st").textContent = r[6].join(" · ");
   $("sw").replaceChildren(...r[9].map(f => { const sp = document.createElement("span"); const c = f.startsWith("cat:"); sp.className = c ? "c" : ""; sp.textContent = c ? "tag: " + f.slice(4) : f; sp.title = c ? "" : WHY[f] || f; return sp; }));
   $("sfix").hidden = false; $("sfix").value = verdicts[r[0]]?.d || "";
   const nx = queue[qi + 1]; if (nx) new Image().src = imgUrl(nx);
 }
 function soloAnswer(s) {
   if (qi >= queue.length) return;
-  save(queue[qi][0], s, s === "bad" ? $("sfix").value : ""); qi++; soloShow(); stats();
+  save(queue[qi][0], s, s === "bad" ? $("sfix").value : ""); qi++; soloShow(); stats(); drawTabs();
 }
 function soloClose() { $("solo").hidden = true; apply(false); }
 $("syes").onclick = () => soloAnswer("ok"); $("sno").onclick = () => soloAnswer("bad");

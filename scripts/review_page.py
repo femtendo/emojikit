@@ -21,9 +21,10 @@ import risk  # noqa: E402
 TEMPLATE = os.path.join(HERE, "review.html")
 
 
-def build_rows(catalog, captions):
-    """Compact rows [k, a, b, dt, n, description, tags, explicit url or "", groups, risk flags, risk score] for combos
+def build_rows(catalog, captions, recheck=None):
+    """Compact rows [k, a, b, dt, n, description, tags, explicit url or "", groups, risk flags, risk score, second-pass description] for combos
     that have a caption. Flags come from risk.py; "cat:" flags mean the tags or category look off."""
+    recheck = recheck or {}
     dup = risk.duplicate_counts(c["d"] for c in captions.values())
     sigs = risk.signatures((e["n"], captions[e["k"]]["d"]) for e in catalog if e["k"] in captions)
     rows = []
@@ -32,8 +33,10 @@ def build_rows(catalog, captions):
         if not c:
             continue
         groups = e.get("c", [])
-        fl = risk.flags(e["n"], c["d"], c["t"], groups, dup[c["d"].lower().strip(" .")], sigs)
-        rows.append([e["k"], e["a"], e["b"], e["dt"], e["n"], c["d"], c["t"], e.get("u", ""), groups, fl, risk.score(fl)])
+        fl = risk.flags(e["n"], c["d"], c["t"], groups, dup[c["d"].lower().strip(" .")], sigs,
+                         recheck[e["k"]]["d"] if e["k"] in recheck else None)
+        rows.append([e["k"], e["a"], e["b"], e["dt"], e["n"], c["d"], c["t"], e.get("u", ""), groups, fl, risk.score(fl),
+                     recheck[e["k"]]["d"] if e["k"] in recheck else ""])
     return rows
 
 
@@ -62,9 +65,10 @@ def latest_verdicts(path):
     return state
 
 
-def load_rows(catalog_path, captions_path):
+def load_rows(catalog_path, captions_path, recheck_path="work/recheck.jsonl"):
     captions = {r["k"]: r for r in read_jsonl(captions_path)}
-    return build_rows(read_jsonl(catalog_path), captions)
+    recheck = {r["k"]: r for r in read_jsonl(recheck_path)}
+    return build_rows(read_jsonl(catalog_path), captions, recheck)
 
 
 def serve(args):

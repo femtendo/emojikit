@@ -107,7 +107,7 @@ A grid of every described combo: the picture, the two source names, the descript
 **right / wrong** buttons and an optional "what it really shows" field. The default order is a seeded random
 shuffle, so the first pages are a fair sample; the header shows how many you have reviewed and the share
 marked wrong. "review high risk one by one" shows a single high-risk combo at a time with big right / wrong buttons (keys Y, N, S, B). Two extra tabs list the likeliest errors first: **high risk** (a copied description, or one that leaves out a source emoji;
-weighted from hand-review results) and **category mismatch** (a mood tag nothing in the combo supports). You can also search, filter by tag or review status, and export the verdicts as JSON. In
+weighted from hand-review results, plus a "second look" description from a repeat pass) and **category mismatch** (a mood tag nothing in the combo supports). You can also search, filter by tag or review status, and export the verdicts as JSON. In
 `--serve` mode the page reads the captions file on every refresh and saves verdicts to
 `work/verdicts.jsonl`. The server listens on the loopback address only.
 

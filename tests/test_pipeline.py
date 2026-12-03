@@ -359,3 +359,13 @@ def test_risk_score_weights_and_learned_signatures():
     assert "poop" in sigs["hankey"]
     assert risk.missing_sources("hankey-mountain", risk.words("A tall cliff"), sigs)[0] == "hankey"
     assert risk.missing_sources("hankey-mountain", risk.words("Poop on a cliff"), sigs) == []
+
+
+def test_second_pass_disagreement_adds_risk_and_shows_on_row():
+    import review_page
+    import risk
+    assert risk.agreement("Red cat on a mat", "Red cat on a mat") == 1.0
+    assert "disagree" in risk.flags("cat-mat", "Red cat on a mat with blue ball.", ["cute"], second="Green dragon flying overhead")
+    assert "disagree" not in risk.flags("cat-mat", "Red cat on a mat.", ["cute"], second="A red cat sitting on a mat")
+    rows = review_page.build_rows(entries(1), {"k0": {"d": "Red cat on a mat", "t": []}}, {"k0": {"d": "Dragon"}})
+    assert rows[0][11] == "Dragon"

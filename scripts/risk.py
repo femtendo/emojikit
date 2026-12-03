@@ -55,8 +55,9 @@ DUPLICATE_AT = 3
 # How much each plain flag says "check this one". Set from hand review: among 133 reviewed combos about 11%
 # were wrong overall, but ~40% of those with a copied description and ~28% of those missing a source emoji.
 # Vague, hedged and long descriptions were wrong about as often as the average, so they only add a little.
-WEIGHTS = {"duplicate": 4, "unrelated": 4, "missing": 3, "hedged": 1, "long": 1, "vague": 1}
+WEIGHTS = {"disagree": 3, "duplicate": 4, "unrelated": 4, "missing": 3, "hedged": 1, "long": 1, "vague": 1}
 HIGH_AT = 3
+DISAGREE_BELOW = 0.2  # word overlap between the first and second pass under this = they describe different things
 
 
 def score(flag_codes):
@@ -114,7 +115,14 @@ def missing_sources(names, dw, sigs):
     return out
 
 
-def flags(names, desc, tags, groups=(), duplicates=0, sigs=None):
+def agreement(first, second):
+    """0..1 overlap of the content words of two descriptions of the same picture (1 = same words).
+    Two passes by the same model that differ a lot mean at least one of them is guessing."""
+    a, b = words(first) - {stem(w) for w in STOP}, words(second) - {stem(w) for w in STOP}
+    return len(a & b) / len(a | b) if a | b else 1.0
+
+
+def flags(names, desc, tags, groups=(), duplicates=0, sigs=None, second=None):
     """Codes for one combo. `duplicates` = how many combos share this exact description."""
     out = []
     dw = words(desc)
@@ -123,6 +131,8 @@ def flags(names, desc, tags, groups=(), duplicates=0, sigs=None):
         out.append("vague" if count <= MAX_WORDS else "long")
     if dw & HEDGE:
         out.append("hedged")
+    if second is not None and agreement(desc, second) < DISAGREE_BELOW:
+        out.append("disagree")
     if duplicates >= DUPLICATE_AT:
         out.append("duplicate")
     if sigs is not None:
